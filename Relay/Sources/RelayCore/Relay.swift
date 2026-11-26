@@ -25,28 +25,29 @@ actor Relay {
 
     // MARK: Polling
 
-    /// One poll: read ThinQ and act on what changed. A ThinQ error leaves the session alone.
+    /// One poll: read the appliances and act on what changed. An error leaves the session alone.
     func tick(now: Date = Date()) async {
         let snapshot: LaundrySnapshot
         do {
             snapshot = try await source.snapshot()
         } catch {
             let message = error.localizedDescription
-            if state.lastError != message { Log.warn("ThinQ: \(message) (retrying every poll)") }
+            if state.lastError != message { Log.warn("\(message) (retrying every poll)") }
             state.lastError = message
             state.lastPollAt = now
             save()
             return
         }
-        await process(LaundryActivityState(snapshot: snapshot), now: now)
+        await process(LaundryActivityState(snapshot: snapshot), now: now, warning: await source.warning())
     }
 
     /// The session state machine, given a fresh state.
-    func process(_ current: LaundryActivityState, now: Date) async {
-        if state.lastError != nil { Log.info("ThinQ is answering again") }
+    func process(_ current: LaundryActivityState, now: Date, warning: String? = nil) async {
+        if let warning, state.lastError != warning { Log.warn(warning) }
+        if state.lastError != nil, warning == nil { Log.info("Every source is answering again") }
         if current.differsVisibly(from: state.lastState) { Log.info("Laundry: \(describe(current))") }
         state.lastState = current
-        state.lastError = nil
+        state.lastError = warning
         state.lastPollAt = now
 
         switch (state.session.active, current.isActive) {
@@ -195,7 +196,7 @@ actor Relay {
     }
 
     private func describe(_ laundry: LaundryActivityState) -> String {
-        laundry.drums.isEmpty ? "no washer or dryer found"
+        laundry.drums.isEmpty ? "no appliances found"
             : laundry.drums.map { "\($0.name): \(composer.summary($0))" }.joined(separator: "; ")
     }
 

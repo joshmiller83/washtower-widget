@@ -10,6 +10,7 @@ actor FakeLaundrySource: LaundrySource {
     func fail(_ error: any Error) { next = .failure(error) }
 
     func snapshot() async throws -> LaundrySnapshot { try next.get() }
+    func warning() -> String? { nil }
 }
 
 /// Records pushes; answers with a scripted outcome per token (default: sent).

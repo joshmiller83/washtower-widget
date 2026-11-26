@@ -35,7 +35,7 @@ struct RelaySession: Codable, Equatable, Sendable {
 struct RelayState: Codable, Equatable, Sendable {
     var devices: [String: RelayDevice] = [:]
     var session = RelaySession()
-    /// The last state read from ThinQ, and the last ThinQ error (cleared by a good poll).
+    /// The last state read from the sources, and the last problem with one of them (cleared by a good poll).
     var lastState: LaundryActivityState?
     var lastError: String?
     var lastPollAt: Date?

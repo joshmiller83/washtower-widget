@@ -59,7 +59,7 @@ private struct StatusList: View {
                 if let drums = model.response?.state?.drums, !drums.isEmpty {
                     ForEach(drums) { DrumRow(drum: $0).padding(.vertical, 4) }
                 } else if model.response != nil {
-                    Text("No washer or dryer reported yet.").foregroundStyle(.secondary)
+                    Text("No appliances reported yet.").foregroundStyle(.secondary)
                 } else if model.error == nil {
                     ProgressView()
                 }
@@ -79,7 +79,7 @@ private struct StatusList: View {
             } header: {
                 Text("Live Activity")
             } footer: {
-                Text("The relay starts it on your Lock Screen when a cycle begins and ends it when the laundry's done. It also shows on Apple Watch, and in the menu bar of a Mac running macOS 26 with iPhone Mirroring.")
+                Text("The relay starts it on your Lock Screen when the washer, dryer or dishwasher starts and ends it when they're done. It also shows on Apple Watch, and in the menu bar of a Mac running macOS 26 with iPhone Mirroring.")
             }
 
             Section("Relay") {

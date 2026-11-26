@@ -1,8 +1,65 @@
 import Foundation
 
-/// Where the relay's laundry state comes from: ThinQ in production, a fake in tests.
+/// Where the relay's appliance state comes from: ThinQ and Home Connect in production,
+/// a fake in tests.
 protocol LaundrySource: Sendable {
     func snapshot() async throws -> LaundrySnapshot
+    /// A problem that didn't stop the last snapshot (one of several sources failing,
+    /// or a source answering from memory), for the status screen.
+    func warning() async -> String?
+}
+
+/// Several sources as one: the washer and dryer from ThinQ, the dishwasher from Home
+/// Connect. One of them failing doesn't hide the others: its drums are shown as last
+/// seen for a while, then dropped. Only when every source fails does the snapshot throw.
+actor CombinedSource: LaundrySource {
+    /// How long a failing source's last drums stand in for it.
+    static let keepLastFor: TimeInterval = 30 * 60
+
+    private struct Part {
+        var name: String
+        var source: any LaundrySource
+        var last: (drums: [DrumStatus], at: Date)?
+    }
+
+    struct AllFailed: LocalizedError {
+        var messages: [String]
+        var errorDescription: String? { messages.joined(separator: "; ") }
+    }
+
+    private var parts: [Part]
+    private var problems: [String] = []
+
+    init(_ sources: [(name: String, source: any LaundrySource)]) {
+        parts = sources.map { Part(name: $0.name, source: $0.source) }
+    }
+
+    func warning() -> String? { problems.isEmpty ? nil : problems.joined(separator: "; ") }
+
+    func snapshot() async throws -> LaundrySnapshot { try await snapshot(now: Date()) }
+
+    func snapshot(now: Date) async throws -> LaundrySnapshot {
+        var drums: [DrumStatus] = []
+        var failed: [String] = []
+        var answered = 0
+        for index in parts.indices {
+            let part = parts[index]
+            do {
+                let snapshot = try await part.source.snapshot()
+                parts[index].last = (snapshot.drums, now)
+                drums += snapshot.drums
+                answered += 1
+                if let warning = await part.source.warning() { failed.append("\(part.name): \(warning)") }
+            } catch {
+                failed.append("\(part.name): \(error.localizedDescription)")
+                if let last = part.last, now.timeIntervalSince(last.at) < Self.keepLastFor { drums += last.drums }
+            }
+        }
+        problems = failed
+        guard answered > 0 || parts.isEmpty else { throw AllFailed(messages: failed) }
+        drums.sort { ($0.kind.sortOrder, $0.name) < ($1.kind.sortOrder, $1.name) }
+        return LaundrySnapshot(drums: drums, fetchedAt: now)
+    }
 }
 
 /// Reads the WashTower from ThinQ Connect. Caches the device list like the apps'
@@ -26,6 +83,8 @@ actor ThinQSource: LaundrySource {
         self.country = country
         clientID = Self.clientID(file: clientIDFile)
     }
+
+    func warning() -> String? { nil }
 
     func snapshot() async throws -> LaundrySnapshot {
         // Read the token every time, so replacing the file needs no restart.

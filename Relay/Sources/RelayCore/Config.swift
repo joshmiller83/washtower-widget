@@ -16,6 +16,8 @@ struct RelayConfig: Sendable {
     var stateFile: URL { dataDir.appending(path: "state.json") }
     var relayKeyFile: URL { dataDir.appending(path: "relay-key") }
     var thinqClientIDFile: URL { dataDir.appending(path: "thinq-client-id") }
+    /// The Home Connect sign-in for the dishwasher, written by `homeconnect-login`. Optional.
+    var homeConnectFile: URL { dataDir.appending(path: "homeconnect.json") }
 
     static func fromEnvironment(_ env: [String: String] = ProcessInfo.processInfo.environment) -> RelayConfig {
         func value(_ name: String) -> String? {

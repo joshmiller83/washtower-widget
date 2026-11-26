@@ -1,12 +1,15 @@
 import Foundation
 
 enum DrumKind: String, Codable, Sendable {
-    case washer, dryer, other
+    case washer, dryer, dishwasher, other
 
     init(deviceType: String) {
         let type = deviceType.uppercased()
-        // Check DRYER first: a WashTower's dryer reports DEVICE_WASHTOWER_DRYER.
-        if type.contains("DRYER") {
+        // Check DISH first ("DISHWASHER" contains "WASH"), then DRYER: a WashTower's
+        // dryer reports DEVICE_WASHTOWER_DRYER.
+        if type.contains("DISH") {
+            self = .dishwasher
+        } else if type.contains("DRYER") {
             self = .dryer
         } else if type.contains("WASH") {
             self = .washer
@@ -19,6 +22,7 @@ enum DrumKind: String, Codable, Sendable {
         switch self {
         case .washer: "Washer"
         case .dryer: "Dryer"
+        case .dishwasher: "Dishwasher"
         case .other: "Laundry"
         }
     }
@@ -27,12 +31,14 @@ enum DrumKind: String, Codable, Sendable {
         switch self {
         case .washer: 0
         case .dryer: 1
-        case .other: 2
+        case .dishwasher: 2
+        case .other: 3
         }
     }
 }
 
-/// What a drum is doing, collapsed from ThinQ's many run states.
+/// What a drum is doing, collapsed from ThinQ's many run states. A dishwasher counts
+/// as a drum too: the relay turns its Home Connect state into the same strings.
 enum DrumPhase: String, Codable, Sendable {
     case off, idle, running, paused, scheduled, finished, error
 }
@@ -52,10 +58,10 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
 
     var phase: DrumPhase {
         switch state {
-        case "POWER_OFF": .off
+        case "POWER_OFF", "OFFLINE": .off
         case "INITIAL", "STANDBY", "SLEEP", "": .idle
         case "END": .finished
-        case "PAUSE": .paused
+        case "PAUSE", "ACTION_REQUIRED": .paused
         case "RESERVED": .scheduled
         case "ERROR": .error
         default: .running
@@ -85,6 +91,7 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
     var stateLabel: String {
         switch state {
         case "POWER_OFF": return "Off"
+        case "OFFLINE": return "Offline"
         case "INITIAL", "STANDBY", "": return "Ready"
         case "SLEEP": return "Sleeping"
         case "END": return "Done"
@@ -94,7 +101,7 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
         case "DETECTING": return "Sensing load"
         case "RUNNING":
             switch kind {
-            case .washer: return "Washing"
+            case .washer, .dishwasher: return "Washing"
             case .dryer: return "Drying"
             case .other: return "Running"
             }

@@ -16,7 +16,7 @@ struct LaundryLiveActivity: Widget {
                 .activityBackgroundTint(nil)
         } dynamicIsland: { context in
             let state = context.state
-            let drums = state.visibleDrums
+            let drums = state.islandDrums
             return DynamicIsland {
                 // Regions can't be conditional, so each one decides between the
                 // two-drum layout (a column per drum) and the one-drum layout.
@@ -55,12 +55,16 @@ struct LockScreenView: View {
         if family == .small {
             SmallView(state: state)
         } else {
-            VStack(spacing: 12) {
-                ForEach(state.visibleDrums) { drum in
-                    DrumRow(drum: drum, countdownFont: .title2)
+            // The Lock Screen gives an activity about 160 points: two rows with progress
+            // bars fit, three (washer, dryer and dishwasher at once) only without.
+            let drums = state.visibleDrums
+            let tight = drums.count > 2
+            VStack(spacing: tight ? 8 : 12) {
+                ForEach(drums.prefix(3)) { drum in
+                    DrumRow(drum: drum, countdownFont: tight ? .title3 : .title2, showsProgress: !tight)
                 }
             }
-            .padding(16)
+            .padding(tight ? 12 : 16)
         }
     }
 }
@@ -71,7 +75,7 @@ struct SmallView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(state.visibleDrums.prefix(2)) { drum in
+            ForEach(state.islandDrums) { drum in
                 HStack(spacing: 6) {
                     Image(systemName: drum.kind.symbol)
                         .foregroundStyle(drum.kind.tint)

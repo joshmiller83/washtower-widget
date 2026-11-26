@@ -8,6 +8,7 @@ A macOS desktop widget (and menu bar countdown) for LG ThinQ washers and dryers.
 - Works anywhere your Mac has internet, at home or not
 - Universal app for Apple silicon and Intel Macs on macOS 14 Sonoma or later
 - Optional [iPhone app](#iphone-live-activity) with a Live Activity on the Lock Screen, Dynamic Island and Apple Watch, started automatically when a cycle begins
+- The iPhone app can also show a Bosch or Siemens [dishwasher](#dishwasher-home-connect) through Home Connect
 
 ## How it works
 
@@ -100,11 +101,35 @@ The relay listens only on `127.0.0.1`. Every API call needs the relay key, which
 2. Run `deploy/pair.sh` on the relay Mac. It opens a QR code: scan it with the iPhone's Camera, open it in WashTower, and tap **Pair**.
 3. Send a sample activity with `~/WashTowerRelay/bin/washtower-relay test-start` (run with the `WT_*` settings, as `deploy/status.sh` does). When it appears, tap **Allow** under it on the Lock Screen. iOS won't let the relay update or end activities it started until you allow them. End the sample with `test-end`.
 
+### Dishwasher (Home Connect)
+
+The relay can add a Bosch, Siemens, Thermador, Gaggenau or Neff dishwasher that's set up in the Home Connect app. It shows in the iPhone app and the Live Activity as a third appliance next to the washer and dryer. (The Mac widget shows LG laundry only.)
+
+Home Connect has an official cloud API. It needs a free developer account and a one-time sign-in:
+
+1. Sign up at [developer.home-connect.com](https://developer.home-connect.com). Set **Default Home Connect User Account for Testing** to the email address your Home Connect app signs in with.
+2. Under **Applications**, choose **Register Application**. Give it any name, and pick **Device Flow** as the OAuth flow. Copy its **Client ID**. A new application can take a few minutes to start working.
+3. On the relay Mac, run:
+
+   ```bash
+   deploy/homeconnect-login.sh <client id>
+   ```
+
+   Your browser opens. Sign in with your Home Connect account and approve. The relay asks only to see your appliances and watch the dishwasher (`IdentifyAppliance Dishwasher-Monitor`); it can't start or stop anything.
+
+The running relay picks up the sign-in within a minute, with no restart. It keeps the tokens in `homeconnect.json` in its data folder and renews them by itself. `deploy/status.sh` shows the dishwasher and whether the sign-in is good.
+
+Home Connect allows 1,000 requests a day, so the relay doesn't poll it every minute. It holds one event stream open, which reports changes as they happen, and checks in every 10 to 30 minutes on top of that (every 2 to 5 minutes if the stream is down).
+
+Install the iPhone app from this version or later before you sign in: older builds don't know what a dishwasher is and would drop the Live Activity update that mentions one.
+
 ## Troubleshooting
 
 - **The widget isn't in the gallery.** The app must be in `/Applications` and opened at least once. Try logging out and back in.
 - **"ThinQ rejected the token."** Tokens can be revoked or expire. Create a new one and paste it into Settings.
 - **The Live Activity shows but never updates or ends.** Tap **Allow** under it on the Lock Screen, or turn on Live Activities for WashTower in Settings. Until then iOS doesn't give the app the token the relay needs. To watch the app's token handling, run `xcrun devicectl device process launch --console --device <id> <bundle id>`.
+- **The dishwasher shows "Offline."** Many dishwashers switch off completely when a program ends and leave Wi-Fi until someone presses the power button. It comes back by itself when the dishwasher is on.
+- **"The Home Connect sign-in has expired."** Run `deploy/homeconnect-login.sh` again (no client id needed the second time).
 - **Field names look wrong for your model.** `tools/washtower.py raw` dumps the raw ThinQ state from the command line, so you can check what your machine reports (`python3 tools/washtower.py --help` for setup).
 
 ## Project layout
@@ -115,7 +140,7 @@ The relay listens only on `127.0.0.1`. Every API call needs the relay key, which
 | `App/` | Menu bar app: polling, settings, menu dropdown |
 | `Widget/` | WidgetKit extension |
 | `iOS/` | iPhone app and its Live Activity extension |
-| `Relay/` | Swift package for the relay server (`swift test --package-path Relay`) |
+| `Relay/` | Swift package for the relay server (`swift test --package-path Relay`), including the Home Connect client in `Sources/RelayCore/HomeConnect/` |
 | `deploy/` | Scripts that build, install, pair and check the relay |
 | `project.yml` | [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec; the generated `.xcodeproj` is committed |
 | `tools/washtower.py` | Dependency-free Python CLI for the same API |
@@ -123,6 +148,8 @@ The relay listens only on `127.0.0.1`. Every API call needs the relay key, which
 ## Credits
 
 The API details (regional hosts, headers, client key) come from LG's official open-source SDK, [thinq-connect/pythinqconnect](https://github.com/thinq-connect/pythinqconnect). This project isn't affiliated with or endorsed by LG Electronics. "LG", "ThinQ", and "WashTower" are trademarks of LG Electronics.
+
+The dishwasher support uses the [Home Connect API](https://api-docs.home-connect.com). This project isn't affiliated with or endorsed by BSH Home Appliances. "Home Connect" and "Bosch" are trademarks of their owners.
 
 ## License
 

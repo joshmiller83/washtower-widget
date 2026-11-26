@@ -5,6 +5,7 @@ extension DrumKind {
         switch self {
         case .washer: "washer"
         case .dryer: "dryer"
+        case .dishwasher: "dishwasher"
         case .other: "bubbles.and.sparkles"
         }
     }
@@ -13,6 +14,7 @@ extension DrumKind {
         switch self {
         case .washer: .blue
         case .dryer: .orange
+        case .dishwasher: .mint
         case .other: .teal
         }
     }

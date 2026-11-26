@@ -71,6 +71,8 @@ struct DrumCaption: View {
 struct DrumRow: View {
     let drum: LaundryActivityState.Drum
     var countdownFont: Font = .title2
+    /// Off where rows are tight: three appliances on the Lock Screen.
+    var showsProgress = true
 
     var body: some View {
         VStack(spacing: 6) {
@@ -90,7 +92,7 @@ struct DrumRow: View {
                 DrumCountdown(drum: drum, font: countdownFont)
                     .frame(maxWidth: 110, alignment: .trailing)
             }
-            if drum.isActive || drum.phase == .finished {
+            if showsProgress, drum.isActive || drum.phase == .finished {
                 DrumProgressBar(drum: drum)
             }
         }
