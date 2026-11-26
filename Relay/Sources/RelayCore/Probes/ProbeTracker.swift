@@ -76,9 +76,9 @@ struct ProbeTracker: Equatable, Sendable {
         // A probe that was moved reads a different part of the meat: what it did before
         // says nothing about what it will do now, so start the reckoning again. A probe
         // that had reached its target and now reads under it has more cooking to do.
-        if let reference = samples.first(where: { now.timeIntervalSince($0.at) <= Self.jumpWindow }),
-           abs(temperature - reference.temperature) >= Self.jumpSize
-            || (done && reference.temperature - temperature >= Self.doneJumpSize) {
+        let recent = samples.filter { now.timeIntervalSince($0.at) <= Self.jumpWindow }.map(\.temperature)
+        if let highest = recent.max(), let lowest = recent.min(),
+           highest - temperature >= (done ? Self.doneJumpSize : Self.jumpSize) || temperature - lowest >= Self.jumpSize {
             samples = []
             estimate = nil
             cooling = false
