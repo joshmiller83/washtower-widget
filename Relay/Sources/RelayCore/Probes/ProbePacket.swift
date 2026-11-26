@@ -11,7 +11,8 @@ import Foundation
 /// project, checked against a real unit):
 ///
 ///     0-5   header (not understood; not needed)
-///     6     group: low six bits count from 1, the high bits are flags
+///     6     group: the low four bits count from 1; the high four are flags that come
+///           and go (0x20 was seen to switch on as a probe neared its target)
 ///     7     not understood
 ///     8…    six bytes per probe: reading, high alarm, low alarm,
 ///           each a big-endian signed 16-bit count of 0.01 °C; negative means "none"
@@ -27,9 +28,11 @@ struct ProbePacket: Equatable, Sendable {
 
     static let headerBytes = 8
     static let bytesPerProbe = 6
-    static let serviceUUID = "9851"
+    static let groupMask: UInt8 = 0x0F
 
     var group: Int
+    /// The whole group byte, flags included, for the log.
+    var groupByte: UInt8
     var readings: [Reading]
 
     /// `manufacturerData` is the advertisement's manufacturer field, company id included.
@@ -37,9 +40,10 @@ struct ProbePacket: Equatable, Sendable {
         let payload = Data(manufacturerData.dropFirst(2))
         let slots = (payload.count - Self.headerBytes) / Self.bytesPerProbe
         guard slots >= 1 else { return nil }
-        let group = Int(payload[6] & 0x3F)
+        let group = Int(payload[6] & Self.groupMask)
         guard group >= 1 else { return nil }
         self.group = group
+        groupByte = payload[6]
         readings = (0..<slots).map { slot in
             let offset = Self.headerBytes + slot * Self.bytesPerProbe
             return Reading(

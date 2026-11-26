@@ -48,6 +48,17 @@ private func celsius(_ fahrenheit: Double) -> Int16 { Int16(((fahrenheit - 32) *
         #expect(three.readings.map(\.probe) == [4, 5, 6])
     }
 
+    @Test func flagBitsDoNotChangeWhichProbesTheseAre() throws {
+        // Seen on the real unit as probes neared their targets: 0x21, which a wider
+        // mask read as "group 33" and showed as probes 65 and 66.
+        for flags: UInt8 in [0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0, 0x10, 0xF0] {
+            let first = try #require(decoded(group: 1, flags: flags, [(2000, 7000), (2100, 7000)]))
+            #expect(first.readings.map(\.probe) == [1, 2])
+            let second = try #require(decoded(group: 2, flags: flags, [(2000, 7000), (2100, 7000)]))
+            #expect(second.readings.map(\.probe) == [3, 4])
+        }
+    }
+
     @Test func emptySocketsAndUnsetTargetsAreNil() throws {
         let packet = try #require(decoded(group: 1, [(-1, 7000), (2500, -1)]))
         #expect(packet.readings[0].temperature == nil)

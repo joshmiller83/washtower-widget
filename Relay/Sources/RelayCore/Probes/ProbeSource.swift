@@ -27,6 +27,9 @@ actor ProbeSource: LaundrySource {
 
     private var trackers: [Key: ProbeTracker] = [:]
     private var known: Set<String> = []
+    /// Group bytes already logged, per thermometer. Their flag bits aren't all understood,
+    /// so each new one goes in the log with its packet, to work out later if need be.
+    private var loggedGroupBytes: Set<String> = []
     private var problem: String?
 
     func warning() -> String? { problem }
@@ -40,6 +43,9 @@ actor ProbeSource: LaundrySource {
             understood += 1
             if known.insert(advertisement.device).inserted {
                 Log.info("Meat thermometer heard\(advertisement.name.map { " (\($0))" } ?? "")\(advertisement.rssi.map { ", signal \($0) dBm" } ?? "")")
+            }
+            if loggedGroupBytes.insert("\(advertisement.device):\(packet.groupByte)").inserted {
+                Log.info("Meat thermometer packet type 0x\(String(packet.groupByte, radix: 16)) (probes \(packet.readings.map { String($0.probe) }.joined(separator: ", "))): \(advertisement.data)")
             }
             for reading in packet.readings {
                 let key = Key(device: advertisement.device, probe: reading.probe)
