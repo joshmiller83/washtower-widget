@@ -140,6 +140,69 @@ private func celsius(_ fahrenheit: Double) -> Int16 { Int16(((fahrenheit - 32) *
         #expect(tracker.drum(id: "p", name: "Probe 1", now: now).phase == .running)
     }
 
+    @Test func movingAProbeStartsTheReckoningAgain() throws {
+        // Climbing steadily with a finish time, then moved to a cooler spot.
+        var (tracker, now) = climb(from: 120, rate: 1, target: 165, minutes: 10)
+        #expect(tracker.estimate != nil)
+        now = now.addingTimeInterval(30)
+        tracker.update(temperature: 121, target: 165, now: now)
+        #expect(tracker.estimate == nil)
+        #expect(tracker.drum(id: "p", name: "Probe 1", now: now).phase == .running)
+        // The old climb is forgotten: a finish time comes back from the new spot's own.
+        for step in 1...8 {
+            now = now.addingTimeInterval(30)
+            tracker.update(temperature: 121 + Double(step) * 0.25, target: 165, now: now)
+        }
+        let estimate = try #require(tracker.estimate)
+        #expect(abs(estimate.timeIntervalSince(now) - 84 * 60) < 6 * 60)
+    }
+
+    @Test func aDoneProbeMovedSomewhereCoolerIsCookingAgain() {
+        var (tracker, now) = climb(from: 150, rate: 2, target: 165, minutes: 8)
+        #expect(tracker.done)
+        // Moved: within a minute it reads well under the target.
+        now = now.addingTimeInterval(30)
+        tracker.update(temperature: 163, target: 165, now: now)
+        #expect(!tracker.done)
+        #expect(tracker.drum(id: "p", name: "Probe 1", now: now).phase == .running)
+        // And it can finish again.
+        for step in 1...10 {
+            now = now.addingTimeInterval(30)
+            tracker.update(temperature: 163 + Double(step) * 0.5, target: 165, now: now)
+        }
+        #expect(tracker.done)
+    }
+
+    @Test func aProbePulledOutCoolsOffInsteadOfCooking() {
+        // Done, then out of the meat: a sudden drop, and it keeps falling.
+        var (tracker, now) = climb(from: 150, rate: 2, target: 165, minutes: 8)
+        var temperature = 150.0
+        for _ in 1...10 {
+            now = now.addingTimeInterval(30)
+            temperature -= 4
+            tracker.update(temperature: temperature, target: 165, now: now)
+        }
+        let drum = tracker.drum(id: "p", name: "Probe 1", now: now)
+        #expect(drum.phase == .idle)
+        #expect(!drum.isActive)
+        #expect(drum.stateLabel == "Cooling")
+        #expect(drum.endDate == nil)
+    }
+
+    @Test func aSlowFallOrAGapInSignalIsNotAMove() {
+        var (tracker, now) = climb(from: 150, rate: 2, target: 165, minutes: 8)
+        // Resting: a degree a minute downwards. Still done.
+        for step in 1...6 {
+            now = now.addingTimeInterval(60)
+            tracker.update(temperature: 166 - Double(step), target: 165, now: now)
+        }
+        #expect(tracker.done)
+        // Ten minutes of silence, then a much lower reading: no way to know how it got there.
+        now = now.addingTimeInterval(600)
+        tracker.update(temperature: 140, target: 165, now: now)
+        #expect(tracker.done)
+    }
+
     @Test func noTargetIsIdle() {
         let (tracker, now) = climb(from: 70, rate: 1, target: nil, minutes: 10)
         let drum = tracker.drum(id: "p", name: "Probe 1", now: now)
@@ -255,7 +318,7 @@ private func celsius(_ fahrenheit: Double) -> Int16 { Int16(((fahrenheit - 32) *
         #expect(alert.body.hasPrefix("Reached 165° at "))
         #expect(composer.summary(cooking.drums[0]).hasPrefix("160° of 165° · done around "))
         #expect(composer.summary(state(probe(120)).drums[0]) == "120° of 165°")
-        #expect(composer.summary(done.drums[0]) == "Reached 165°")
+        #expect(composer.summary(done.drums[0]) == "Reached 165° (now 165°)")
         #expect(composer.summary(state(probe(72, target: nil, state: "INITIAL")).drums[0]) == "72°")
     }
 

@@ -152,7 +152,8 @@ struct PushComposer: Sendable {
     func summary(_ drum: LaundryActivityState.Drum) -> String {
         if drum.kind == .probe, let temperature = drum.temperature {
             guard let target = drum.target else { return "\(temperature)°" }
-            if drum.phase == .finished { return "Reached \(target)°" }
+            if drum.phase == .finished { return "Reached \(target)° (now \(temperature)°)" }
+            if !drum.isActive { return "\(drum.label) at \(temperature)° (target \(target)°)" }
             let reading = "\(temperature)° of \(target)°"
             return drum.endsAt.map { "\(reading) · done around \(clockTime($0))" } ?? reading
         }

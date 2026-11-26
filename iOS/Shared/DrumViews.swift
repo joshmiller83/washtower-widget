@@ -132,6 +132,9 @@ struct ProbeCaption: View {
         if let target = drum.target {
             if drum.phase == .finished {
                 Text("Reached \(target)°")
+            } else if !drum.isActive {
+                // Losing heat instead of heading for the target.
+                Text("\(drum.label) · target \(target)°")
             } else if let end = drum.endDate, end > .now, !compact {
                 Text("Target \(target)° · done \(Text(end, style: .time))")
             } else {

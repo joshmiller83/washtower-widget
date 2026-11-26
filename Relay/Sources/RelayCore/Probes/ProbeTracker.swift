@@ -16,17 +16,29 @@ struct ProbeTracker: Equatable, Sendable {
     /// The stretch of readings the climb rate is measured over, and the least of it
     /// that makes a rate worth trusting.
     static let rateWindow: TimeInterval = 15 * 60
-    static let minimumSpan: TimeInterval = 4 * 60
+    static let minimumSpan: TimeInterval = 3 * 60
     static let minimumSamples = 4
     /// Slower than this (°F per minute) and there is no honest finish time.
     static let minimumRate = 0.05
     static let longestEstimate: TimeInterval = 12 * 3600
+    /// Meat doesn't change this much (°F) inside `jumpWindow`: the probe was moved.
+    static let jumpSize = 5.0
+    static let jumpWindow: TimeInterval = 90
+    /// A probe that has reached its target needs a smaller drop to be looked at again:
+    /// resting meat cools far slower than this, and "done" is the claim that matters most.
+    static let doneJumpSize = 2.0
+    /// Down at least this much (°F) in each of the last three minutes means the probe is
+    /// out of the heat, not on its way to the target. A moved probe drops once and then
+    /// holds or climbs, so it doesn't count.
+    static let coolingStep = 0.5
 
     var number: Int
     var temperature: Double
     var target: Double?
     var lastHeard: Date
     private(set) var samples: [Sample] = []
+    /// The last few minutes of readings, kept through a move (which empties `samples`).
+    private var trail: [Sample] = []
     /// When this probe started towards its current target.
     private(set) var startedAt: Date?
     /// Reached the target. Stays set if the reading falls again (meat resting, probe
@@ -34,6 +46,8 @@ struct ProbeTracker: Equatable, Sendable {
     private(set) var done = false
     /// The finish time being shown. Held steady against small wobbles in the rate.
     private(set) var estimate: Date?
+    /// Steadily losing heat: pulled out, or the oven is off. Not "cooking" until it climbs again.
+    private(set) var cooling = false
 
     init(number: Int, temperature: Double, target: Double?, now: Date) {
         self.number = number
@@ -59,6 +73,20 @@ struct ProbeTracker: Equatable, Sendable {
     }
 
     private mutating func apply(temperature: Double, target: Double?, now: Date) {
+        // A probe that was moved reads a different part of the meat: what it did before
+        // says nothing about what it will do now, so start the reckoning again. A probe
+        // that had reached its target and now reads under it has more cooking to do.
+        if let reference = samples.first(where: { now.timeIntervalSince($0.at) <= Self.jumpWindow }),
+           abs(temperature - reference.temperature) >= Self.jumpSize
+            || (done && reference.temperature - temperature >= Self.doneJumpSize) {
+            samples = []
+            estimate = nil
+            cooling = false
+            if done, let target, temperature < target - 1 {
+                done = false
+                startedAt = now
+            }
+        }
         self.temperature = temperature
         self.target = target
         lastHeard = now
@@ -67,13 +95,31 @@ struct ProbeTracker: Equatable, Sendable {
         }
         samples.removeAll { now.timeIntervalSince($0.at) > Self.history }
 
+        trail.append(Sample(at: now, temperature: temperature))
+        trail.removeAll { now.timeIntervalSince($0.at) > 5 * 60 }
+        /// The reading about `seconds` ago, if there was one around then.
+        func reading(ago seconds: TimeInterval) -> Double? {
+            trail.last { (seconds...(seconds + 45)).contains(now.timeIntervalSince($0.at)) }?.temperature
+        }
+        if let lastMinute = reading(ago: 60) {
+            if let twoMinutes = reading(ago: 120), let threeMinutes = reading(ago: 180),
+               threeMinutes - twoMinutes >= Self.coolingStep, twoMinutes - lastMinute >= Self.coolingStep,
+               lastMinute - temperature >= Self.coolingStep {
+                cooling = true
+            } else if temperature >= lastMinute {
+                cooling = false
+            }
+        }
+
         guard let target else {
             done = false
+            cooling = false
             startedAt = nil
             estimate = nil
             return
         }
         guard !done else { return }
+        if cooling { estimate = nil }
         if temperature >= target {
             done = true
             estimate = nil
@@ -121,17 +167,18 @@ struct ProbeTracker: Equatable, Sendable {
     }
 
     /// The probe as a drum: "running" while it climbs to a target, "finished" once there.
+    /// One that is cooling off is idle ("STANDBY"), so it holds no Live Activity open.
     func drum(id: String, name: String, now: Date) -> DrumStatus {
         var remaining: Int?
         var total: Int?
-        if !done, target != nil, let estimate {
+        if !done, !cooling, target != nil, let estimate {
             let minutes = max(1, Int((estimate.timeIntervalSince(now) / 60).rounded()))
             remaining = minutes
             total = minutes + max(0, Int((now.timeIntervalSince(startedAt ?? now) / 60).rounded()))
         }
         return DrumStatus(
             id: id, kind: .probe, name: name,
-            state: done ? "END" : target == nil ? "INITIAL" : "RUNNING",
+            state: done ? "END" : target == nil ? "INITIAL" : cooling ? "STANDBY" : "RUNNING",
             remainingMinutes: remaining, totalMinutes: total, startsInMinutes: nil, fetchedAt: now,
             temperature: temperature, targetTemperature: target)
     }

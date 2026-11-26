@@ -117,7 +117,8 @@ The first time, macOS asks whether "WashTower Probes" may use Bluetooth. Click A
 Things to know:
 
 - **The finish time is the relay's own estimate**, worked out from how fast the probe has climbed over the last 15 minutes. It appears after about four minutes of rising temperature, and it will not match the Govee app's. It disappears while a probe isn't climbing.
-- **A probe stays "done"** if its reading falls again (resting, or pulled out), until you change its target, unplug it or switch the base off.
+- **Moving a probe starts it over.** A sudden change in a probe's reading (5° inside a minute and a half, or 2° down for one that had reached its target) is taken as the probe being moved: the finish time is worked out afresh from the new spot, and a "done" probe that now reads under its target goes back to cooking.
+- **A probe stays "done"** while the meat rests and its reading drifts down slowly. One that keeps falling minute after minute while still short of its target shows as "Cooling" and stops holding the Live Activity open.
 - **Out of range:** a probe not heard from for 10 minutes is dropped. `deploy/status.sh` says when the thermometer has gone quiet.
 - The helper's log is `logs/probes.log` in the relay's data folder.
 

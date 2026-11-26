@@ -100,7 +100,7 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
             switch phase {
             case .running: return "Cooking"
             case .finished: return "Done"
-            default: return "No target"
+            default: return targetTemperature == nil ? "No target" : "Cooling"
             }
         }
         switch state {
