@@ -6,6 +6,7 @@ extension DrumKind {
         case .washer: "washer"
         case .dryer: "dryer"
         case .dishwasher: "dishwasher"
+        case .probe: "thermometer.medium"
         case .other: "bubbles.and.sparkles"
         }
     }
@@ -15,6 +16,7 @@ extension DrumKind {
         case .washer: .blue
         case .dryer: .orange
         case .dishwasher: .mint
+        case .probe: .red
         case .other: .teal
         }
     }

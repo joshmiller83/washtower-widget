@@ -79,7 +79,7 @@ private struct StatusList: View {
             } header: {
                 Text("Live Activity")
             } footer: {
-                Text("The relay starts it on your Lock Screen when the washer, dryer or dishwasher starts and ends it when they're done. It also shows on Apple Watch, and in the menu bar of a Mac running macOS 26 with iPhone Mirroring.")
+                Text("The relay starts it on your Lock Screen when the washer, dryer or dishwasher starts, or a meat probe is heading for its target, and ends it when they're done. It also shows on Apple Watch, and in the menu bar of a Mac running macOS 26 with iPhone Mirroring.")
             }
 
             Section("Relay") {

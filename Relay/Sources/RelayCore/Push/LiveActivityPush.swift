@@ -139,14 +139,23 @@ struct PushComposer: Sendable {
     func doneAlert(_ finished: [LaundryActivityState.Drum], now: Date) -> LiveActivityPush.Alert? {
         guard !finished.isEmpty else { return nil }
         let names = Self.list(finished.map(\.name))
+        // A lone probe says what it reached: "Reached 165° at 1:15 PM".
+        let reached = finished.count == 1 && finished[0].kind == .probe ? finished[0].target : nil
+        let time = clockTime(now.timeIntervalSince1970)
         return .init(
             title: finished.count == 1 ? "\(names) is done" : "\(names) are done",
-            body: "Finished at \(clockTime(now.timeIntervalSince1970))",
+            body: reached.map { "Reached \($0)° at \(time)" } ?? "Finished at \(time)",
             sound: "default"
         )
     }
 
     func summary(_ drum: LaundryActivityState.Drum) -> String {
+        if drum.kind == .probe, let temperature = drum.temperature {
+            guard let target = drum.target else { return "\(temperature)°" }
+            if drum.phase == .finished { return "Reached \(target)°" }
+            let reading = "\(temperature)° of \(target)°"
+            return drum.endsAt.map { "\(reading) · done around \(clockTime($0))" } ?? reading
+        }
         switch drum.phase {
         case .scheduled:
             return drum.startsAt.map { "Starts around \(clockTime($0))" } ?? drum.label

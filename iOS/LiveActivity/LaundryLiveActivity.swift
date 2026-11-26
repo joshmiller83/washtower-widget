@@ -55,16 +55,7 @@ struct LockScreenView: View {
         if family == .small {
             SmallView(state: state)
         } else {
-            // The Lock Screen gives an activity about 160 points: two rows with progress
-            // bars fit, three (washer, dryer and dishwasher at once) only without.
-            let drums = state.visibleDrums
-            let tight = drums.count > 2
-            VStack(spacing: tight ? 8 : 12) {
-                ForEach(drums.prefix(3)) { drum in
-                    DrumRow(drum: drum, countdownFont: tight ? .title3 : .title2, showsProgress: !tight)
-                }
-            }
-            .padding(tight ? 12 : 16)
+            LockScreenLayout(drums: state.visibleDrums)
         }
     }
 }
@@ -176,6 +167,8 @@ struct CompactCountdown: View {
                 .foregroundStyle(drum.kind.tint)
         } else if drum.phase == .finished {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        } else if let temperature = drum.temperature {
+            Text("\(temperature)°").monospacedDigit().foregroundStyle(drum.kind.tint)
         } else {
             Text(drum.label).font(.caption2).lineLimit(1)
         }

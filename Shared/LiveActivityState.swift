@@ -19,6 +19,9 @@ struct LaundryActivityState: Codable, Hashable, Sendable {
         var pausedMinutes: Int?
         /// When a delayed start begins.
         var startsAt: Double?
+        /// A meat probe's reading and its target, in whole °F. Nil for appliances.
+        var temperature: Int?
+        var target: Int?
 
         var startDate: Date? { startedAt.map(Date.init(timeIntervalSince1970:)) }
         var endDate: Date? { endsAt.map(Date.init(timeIntervalSince1970:)) }
@@ -45,7 +48,9 @@ extension LaundryActivityState {
                 startedAt: drum.startDate?.timeIntervalSince1970,
                 endsAt: drum.endDate?.timeIntervalSince1970,
                 pausedMinutes: drum.phase == .paused ? drum.remainingMinutes : nil,
-                startsAt: drum.scheduledStart?.timeIntervalSince1970
+                startsAt: drum.scheduledStart?.timeIntervalSince1970,
+                temperature: drum.temperature.map { Int($0.rounded()) },
+                target: drum.targetTemperature.map { Int($0.rounded()) }
             )
         }
         updatedAt = snapshot.fetchedAt.timeIntervalSince1970
@@ -59,8 +64,15 @@ extension LaundryActivityState {
         }
     }
 
+    /// How far a probe's reading moves before the phone is told. Every degree would be
+    /// a push a minute for hours.
+    static let temperatureStep = 2
+    /// A probe's finish time is an estimate that wanders; an appliance's is a timer.
+    static let probeEndDrift: Double = 300
+
     /// True when the phone would show something different: a phase or label change,
-    /// a drum appearing, or a finish time moving by more than two minutes.
+    /// a drum appearing, a finish time moving by more than two minutes (five for a
+    /// probe), or a probe's reading or target moving.
     func differsVisibly(from old: LaundryActivityState?) -> Bool {
         guard let old, old.drums.map(\.id) == drums.map(\.id) else { return true }
         for (new, previous) in zip(drums, old.drums) {
@@ -68,8 +80,14 @@ extension LaundryActivityState {
                 || new.pausedMinutes != previous.pausedMinutes || new.startsAt != previous.startsAt {
                 return true
             }
+            if new.target != previous.target { return true }
+            switch (new.temperature, previous.temperature) {
+            case let (a?, b?) where abs(a - b) >= Self.temperatureStep: return true
+            case (nil, .some), (.some, nil): return true
+            default: break
+            }
             switch (new.endsAt, previous.endsAt) {
-            case let (a?, b?) where abs(a - b) > 120: return true
+            case let (a?, b?) where abs(a - b) > (new.kind == .probe ? Self.probeEndDrift : 120): return true
             case (nil, .some), (.some, nil): return true
             default: continue
             }

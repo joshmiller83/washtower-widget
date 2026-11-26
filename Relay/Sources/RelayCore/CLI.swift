@@ -63,18 +63,21 @@ public enum RelayCLI {
         let stateFile = StateFile(url: config.stateFile)
         let state = stateFile.loadOrReset()
         let sender = makeSender(config)
+        let probes = ProbeSource()
         let relay = Relay(
             state: state,
             stateFile: stateFile,
-            source: source(config),
+            source: source(config, probes: probes),
             sender: sender,
             composer: composer(config)
         )
-        let api = RelayAPI(relay: relay, key: key)
+        let api = RelayAPI(relay: relay, key: key, probes: probes)
         let server = try HTTPServer(host: config.host, port: config.port) { request in
             let response = await api.handle(request)
             // Reads are frequent and uninteresting; log changes and refusals.
-            if request.method != "GET" || response.status >= 400 {
+            // The Bluetooth helper posts every few seconds: only its failures are news.
+            let routine = request.method == "GET" || request.target == "/v1/probes"
+            if !routine || response.status >= 400 {
                 Log.info("\(request.method) \(request.target) → \(response.status)")
             }
             return response
@@ -83,7 +86,7 @@ public enum RelayCLI {
         Log.info("""
             washtower-relay listening on http://\(config.host):\(port); \
             \(state.devices.count) device(s), session \(state.session.active ? "active" : "idle"), \
-            polling ThinQ (\(config.country)) and Home Connect every \(config.pollInterval.components.seconds) s
+            polling ThinQ (\(config.country)), Home Connect and the meat probes every \(config.pollInterval.components.seconds) s
             """)
 
         while true {
@@ -92,12 +95,15 @@ public enum RelayCLI {
         }
     }
 
-    /// The washer and dryer from ThinQ, plus the dishwasher from Home Connect once someone has signed in.
-    static func source(_ config: RelayConfig, stream: Bool = true) -> CombinedSource {
-        CombinedSource([
+    /// The washer and dryer from ThinQ, the dishwasher from Home Connect once someone has
+    /// signed in, and meat probes while the Bluetooth helper is hearing a thermometer.
+    static func source(_ config: RelayConfig, stream: Bool = true, probes: ProbeSource? = nil) -> CombinedSource {
+        var sources: [(name: String, source: any LaundrySource)] = [
             ("ThinQ", ThinQSource(tokenFile: config.thinqTokenFile, country: config.country, clientIDFile: config.thinqClientIDFile)),
             ("Home Connect", HomeConnectSource(file: config.homeConnectFile, stream: stream)),
-        ])
+        ]
+        if let probes { sources.append(("Meat thermometer", probes)) }
+        return CombinedSource(sources)
     }
 
     static func makeSender(_ config: RelayConfig) -> APNsSender? {

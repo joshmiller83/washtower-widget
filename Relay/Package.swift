@@ -16,10 +16,14 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "washtower-relay", targets: ["WashTowerRelay"]),
+        .executable(name: "washtower-probes", targets: ["ProbeListener"]),
     ],
     targets: [
         .target(name: "RelayCore"),
         .executableTarget(name: "WashTowerRelay", dependencies: ["RelayCore"]),
+        // The Bluetooth half of the meat thermometer: deploy/install-probes.sh wraps it
+        // in an app and runs it in the login session, where macOS allows Bluetooth.
+        .executableTarget(name: "ProbeListener"),
         .testTarget(name: "RelayCoreTests", dependencies: ["RelayCore"]),
     ]
 )

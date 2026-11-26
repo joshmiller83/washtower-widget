@@ -9,6 +9,7 @@ A macOS desktop widget (and menu bar countdown) for LG ThinQ washers and dryers.
 - Universal app for Apple silicon and Intel Macs on macOS 14 Sonoma or later
 - Optional [iPhone app](#iphone-live-activity) with a Live Activity on the Lock Screen, Dynamic Island and Apple Watch, started automatically when a cycle begins
 - The iPhone app can also show a Bosch or Siemens [dishwasher](#dishwasher-home-connect) through Home Connect
+- It can also show the probes of a Govee H5198 [meat thermometer](#meat-thermometer-govee-h5198), with a finish time for each
 
 ## How it works
 
@@ -101,6 +102,27 @@ The relay listens only on `127.0.0.1`. Every API call needs the relay key, which
 2. Run `deploy/pair.sh` on the relay Mac. It opens a QR code: scan it with the iPhone's Camera, open it in WashTower, and tap **Pair**.
 3. Send a sample activity with `~/WashTowerRelay/bin/washtower-relay test-start` (run with the `WT_*` settings, as `deploy/status.sh` does). When it appears, tap **Allow** under it on the Lock Screen. iOS won't let the relay update or end activities it started until you allow them. End the sample with `test-end`.
 
+### Meat thermometer (Govee H5198)
+
+The relay can show the probes of a Govee H5198 Wi-Fi meat thermometer in the iPhone app and the Live Activity. A probe with a target temperature counts as running until it gets there; you get "Probe 3 is done" when it does. It works with however many probes are plugged in.
+
+Govee's API doesn't offer this thermometer, so the readings come over Bluetooth: the base broadcasts each probe's temperature and target, and a small helper app on the relay's Mac listens. That means the base has to be within Bluetooth range of that Mac, and someone has to be logged in on it.
+
+```sh
+deploy/install-probes.sh
+```
+
+The first time, macOS asks whether "WashTower Probes" may use Bluetooth. Click Allow. Run the script again after pulling changes to the helper.
+
+Things to know:
+
+- **The finish time is the relay's own estimate**, worked out from how fast the probe has climbed over the last 15 minutes. It appears after about four minutes of rising temperature, and it will not match the Govee app's. It disappears while a probe isn't climbing.
+- **A probe stays "done"** if its reading falls again (resting, or pulled out), until you change its target, unplug it or switch the base off.
+- **Out of range:** a probe not heard from for 10 minutes is dropped. `deploy/status.sh` says when the thermometer has gone quiet.
+- The helper's log is `logs/probes.log` in the relay's data folder.
+
+The packet format was worked out by the [govee-ble](https://github.com/Bluetooth-Devices/govee-ble) project.
+
 ### Dishwasher (Home Connect)
 
 The relay can add a Bosch, Siemens, Thermador, Gaggenau or Neff dishwasher that's set up in the Home Connect app. It shows in the iPhone app and the Live Activity as a third appliance next to the washer and dryer. (The Mac widget shows LG laundry only.)
@@ -140,7 +162,7 @@ Install the iPhone app from this version or later before you sign in: older buil
 | `App/` | Menu bar app: polling, settings, menu dropdown |
 | `Widget/` | WidgetKit extension |
 | `iOS/` | iPhone app and its Live Activity extension |
-| `Relay/` | Swift package for the relay server (`swift test --package-path Relay`), including the Home Connect client in `Sources/RelayCore/HomeConnect/` |
+| `Relay/` | Swift package for the relay server (`swift test --package-path Relay`), including the Home Connect client in `Sources/RelayCore/HomeConnect/`, the meat-probe decoder in `Sources/RelayCore/Probes/` and the Bluetooth helper in `Sources/ProbeListener/` |
 | `deploy/` | Scripts that build, install, pair and check the relay |
 | `project.yml` | [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec; the generated `.xcodeproj` is committed |
 | `tools/washtower.py` | Dependency-free Python CLI for the same API |

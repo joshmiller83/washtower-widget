@@ -7,9 +7,16 @@ import Foundation
 ///     PUT    /v1/devices/{deviceId}                       {"name":String,"pushToStartToken":String?}
 ///     PUT    /v1/devices/{deviceId}/activities/{activity} {"pushToken":String}
 ///     DELETE /v1/devices/{deviceId}/activities/{activity}
+///     POST   /v1/probes                                   {"advertisements":[{"device":String,"name":String?,"data":hex,"rssi":Int?}]}
 struct RelayAPI: Sendable {
     let relay: Relay
     let key: String
+    /// Where the Bluetooth helper's meat-thermometer readings go. Nil in tests that don't need it.
+    var probes: ProbeSource?
+
+    struct ProbesBody: Decodable {
+        var advertisements: [ProbeSource.Advertisement]
+    }
 
     struct StateResponse: Encodable {
         var state: LaundryActivityState?
@@ -52,6 +59,15 @@ struct RelayAPI: Sendable {
             guard request.method == "GET" else { return .error(405, "method not allowed") }
             let state = await relay.state
             return .json(StateResponse(state: state.lastState, error: state.lastError, sessionActive: state.session.active))
+
+        case 2 where path == ["v1", "probes"]:
+            guard request.method == "POST" else { return .error(405, "method not allowed") }
+            guard let probes else { return .error(404, "not found") }
+            guard let body = try? JSONDecoder().decode(ProbesBody.self, from: request.body) else {
+                return .error(400, "expected {\"advertisements\": [{\"device\": String, \"data\": hex}]}")
+            }
+            let understood = await probes.ingest(body.advertisements)
+            return .json(["understood": understood])
 
         case 3 where path[0] == "v1" && path[1] == "devices":
             guard request.method == "PUT" else { return .error(405, "method not allowed") }

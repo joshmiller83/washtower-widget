@@ -1,7 +1,9 @@
 import Foundation
 
 enum DrumKind: String, Codable, Sendable {
-    case washer, dryer, dishwasher, other
+    /// `probe` is one probe of a meat thermometer: the relay counts it as a drum that
+    /// is "running" while it climbs to its target temperature.
+    case washer, dryer, dishwasher, probe, other
 
     init(deviceType: String) {
         let type = deviceType.uppercased()
@@ -23,6 +25,7 @@ enum DrumKind: String, Codable, Sendable {
         case .washer: "Washer"
         case .dryer: "Dryer"
         case .dishwasher: "Dishwasher"
+        case .probe: "Probe"
         case .other: "Laundry"
         }
     }
@@ -32,7 +35,8 @@ enum DrumKind: String, Codable, Sendable {
         case .washer: 0
         case .dryer: 1
         case .dishwasher: 2
-        case .other: 3
+        case .probe: 3
+        case .other: 4
         }
     }
 }
@@ -55,6 +59,9 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
     /// Minutes until a delayed start begins.
     var startsInMinutes: Int?
     var fetchedAt: Date
+    /// A meat probe's reading and the temperature it is heading for, in °F. Nil for appliances.
+    var temperature: Double? = nil
+    var targetTemperature: Double? = nil
 
     var phase: DrumPhase {
         switch state {
@@ -89,6 +96,13 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
     var isActive: Bool { [.running, .paused, .scheduled].contains(phase) }
 
     var stateLabel: String {
+        if kind == .probe {
+            switch phase {
+            case .running: return "Cooking"
+            case .finished: return "Done"
+            default: return "No target"
+            }
+        }
         switch state {
         case "POWER_OFF": return "Off"
         case "OFFLINE": return "Offline"
@@ -103,6 +117,7 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
             switch kind {
             case .washer, .dishwasher: return "Washing"
             case .dryer: return "Drying"
+            case .probe: return "Cooking"
             case .other: return "Running"
             }
         default:

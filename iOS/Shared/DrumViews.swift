@@ -19,6 +19,9 @@ struct DrumCountdown: View {
                     .foregroundStyle(.secondary)
             } else if drum.phase == .finished {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            } else if let temperature = drum.temperature {
+                // A probe with no finish time yet (or no target): its reading.
+                Text("\(temperature)°").foregroundStyle(drum.isActive ? .primary : .secondary)
             } else {
                 Text(drum.label).foregroundStyle(.secondary)
             }
@@ -55,7 +58,9 @@ struct DrumCaption: View {
     var compact = false
 
     var body: some View {
-        if let end = drum.endDate, end > .now {
+        if drum.kind == .probe, let temperature = drum.temperature {
+            ProbeCaption(drum: drum, temperature: temperature, compact: compact)
+        } else if let end = drum.endDate, end > .now {
             Text(compact ? "\(drum.label) · \(Text(end, style: .time))" : "\(drum.label) · done \(Text(end, style: .time))")
         } else if drum.phase == .running, drum.endDate != nil {
             Text("Finishing…")
@@ -95,6 +100,149 @@ struct DrumRow: View {
             if showsProgress, drum.isActive || drum.phase == .finished {
                 DrumProgressBar(drum: drum)
             }
+        }
+    }
+}
+
+/// A probe's caption: "113° → 154° · done 1:15 PM", "Target 154°", "Reached 154°", "No target".
+/// The reading moves into the countdown's place when there is no finish time to show there.
+struct ProbeCaption: View {
+    let drum: LaundryActivityState.Drum
+    let temperature: Int
+    var compact = false
+
+    var body: some View {
+        if let target = drum.target {
+            if drum.phase == .finished {
+                Text("Reached \(target)° · now \(temperature)°")
+            } else if let end = drum.endDate, end > .now {
+                Text(compact ? "\(temperature)° → \(target)°" : "\(temperature)° → \(target)° · done \(Text(end, style: .time))")
+            } else {
+                Text("Target \(target)°")
+            }
+        } else {
+            Text("No target")
+        }
+    }
+}
+
+/// One probe in a small space, for when several share the Lock Screen: number, reading
+/// and target, and the countdown when there is one. Lays out the same whether there is
+/// one of these in a row or four.
+struct ProbeCell: View {
+    let drum: LaundryActivityState.Drum
+    /// Drops the target and stacks the countdown under the reading: four across.
+    var narrow = false
+
+    private var number: String {
+        // "Probe 3" -> "3", "Probe 1 (2)" -> "1 (2)"; anything else as it is.
+        drum.name.hasPrefix("Probe ") ? String(drum.name.dropFirst("Probe ".count)) : drum.name
+    }
+
+    var body: some View {
+        if narrow {
+            VStack(spacing: 1) {
+                badge
+                reading.font(.callout.monospacedDigit().weight(.semibold))
+                trailing(font: .caption2)
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            HStack(spacing: 6) {
+                badge
+                VStack(alignment: .leading, spacing: 0) {
+                    reading.font(.callout.monospacedDigit().weight(.semibold))
+                    if let target = drum.target {
+                        Text("of \(target)°").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 2)
+                trailing(font: .callout)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var badge: some View {
+        HStack(spacing: 1) {
+            Image(systemName: drum.kind.symbol).imageScale(.small)
+            Text(number).font(.caption.weight(.bold))
+        }
+        .foregroundStyle(drum.isActive ? drum.kind.tint : .secondary)
+        .lineLimit(1)
+    }
+
+    private var reading: some View {
+        Text(drum.temperature.map { "\($0)°" } ?? "–")
+    }
+
+    @ViewBuilder private func trailing(font: Font) -> some View {
+        if drum.phase == .finished {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(font)
+        } else if let start = drum.startDate, let end = drum.endDate, end > .now {
+            Text(timerInterval: min(start, end)...end, countsDown: true)
+                .font(font.monospacedDigit())
+                .multilineTextAlignment(narrow ? .center : .trailing)
+                .frame(maxWidth: narrow ? .infinity : 64)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        } else if narrow, let target = drum.target {
+            Text("→\(target)°").font(font).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Any number of probes as a grid of cells, `columns` across.
+struct ProbeGrid: View {
+    let probes: [LaundryActivityState.Drum]
+    let columns: Int
+
+    var body: some View {
+        let rows = stride(from: 0, to: probes.count, by: max(1, columns)).map {
+            Array(probes[$0..<min($0 + max(1, columns), probes.count)])
+        }
+        VStack(spacing: 6) {
+            ForEach(rows, id: \.first?.id) { row in
+                HStack(spacing: columns > 2 ? 4 : 14) {
+                    ForEach(row) { ProbeCell(drum: $0, narrow: columns > 2) }
+                    // Keep a short last row's cells the same width as the rows above.
+                    ForEach(0..<(max(1, columns) - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                }
+            }
+        }
+    }
+}
+
+/// The Lock Screen gives an activity about 160 points: room for three lines, or two
+/// with progress bars. Appliances get a full row each. One or two probes on their own
+/// get full rows too; more than that, or probes next to appliances, become a grid of
+/// small cells, however many probes there are.
+struct LockScreenLayout: View {
+    let drums: [LaundryActivityState.Drum]
+    static let lines = 3
+
+    var body: some View {
+        let appliances = drums.filter { $0.kind != .probe }
+        let probes = drums.filter { $0.kind == .probe }
+        if probes.isEmpty || (appliances.isEmpty && probes.count <= 2) {
+            let tight = drums.count > 2
+            VStack(spacing: tight ? 8 : 12) {
+                ForEach(drums.prefix(Self.lines)) { drum in
+                    DrumRow(drum: drum, countdownFont: tight ? .title3 : .title2, showsProgress: !tight)
+                }
+            }
+            .padding(tight ? 12 : 16)
+        } else {
+            // Two cells across while that fits in the lines left over; otherwise four.
+            let shownAppliances = Array(appliances.prefix(Self.lines - 1))
+            let free = Self.lines - shownAppliances.count
+            let columns = (probes.count + 1) / 2 <= free ? 2 : 4
+            let shownProbes = Array(probes.prefix(columns * free))
+            VStack(spacing: 8) {
+                ForEach(shownAppliances) { DrumRow(drum: $0, countdownFont: .title3, showsProgress: false) }
+                ProbeGrid(probes: shownProbes, columns: columns)
+            }
+            .padding(12)
         }
     }
 }
