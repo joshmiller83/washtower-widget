@@ -38,7 +38,44 @@ actor Relay {
             save()
             return
         }
-        await process(LaundryActivityState(snapshot: snapshot), now: now, warning: await source.warning())
+        await process(labeled(LaundryActivityState(snapshot: snapshot), now: now), now: now, warning: await source.warning())
+    }
+
+    // MARK: Labels
+
+    /// A label outlives its drum by this long, so a cook that drops out of Bluetooth
+    /// range keeps its names but next week's cook starts clean.
+    static let labelLifetime: TimeInterval = 6 * 3600
+
+    /// Puts the owner's names and icons on the drums, and forgets labels whose drum is long gone.
+    private func labeled(_ current: LaundryActivityState, now: Date) -> LaundryActivityState {
+        guard var labels = state.labels, !labels.isEmpty else { return current }
+        labels = labels.filter { now.timeIntervalSince($0.value.seenAt) < Self.labelLifetime }
+        var result = current
+        for index in result.drums.indices {
+            guard var label = labels[result.drums[index].id] else { continue }
+            if let name = label.name { result.drums[index].name = name }
+            result.drums[index].icon = label.icon
+            label.seenAt = now
+            labels[result.drums[index].id] = label
+        }
+        state.labels = labels
+        return result
+    }
+
+    /// Names a drum and gives it an icon; nil for both takes the label off. Polls right
+    /// away, so the phone and its Live Activity show the change at once.
+    func setLabel(drumId: String, name: String?, icon: String?, now: Date = Date()) async {
+        var labels = state.labels ?? [:]
+        if name == nil, icon == nil {
+            labels[drumId] = nil
+        } else {
+            labels[drumId] = DrumLabel(name: name, icon: icon, seenAt: now)
+        }
+        state.labels = labels
+        save()
+        Log.info("Label for \(drumId): \([name, icon].compactMap { $0 }.joined(separator: " ").isEmpty ? "removed" : [icon, name].compactMap { $0 }.joined(separator: " "))")
+        await tick(now: now)
     }
 
     /// The session state machine, given a fresh state.

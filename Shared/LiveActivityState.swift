@@ -22,6 +22,8 @@ struct LaundryActivityState: Codable, Hashable, Sendable {
         /// A meat probe's reading and its target, in whole °F. Nil for appliances.
         var temperature: Int?
         var target: Int?
+        /// An emoji the owner picked for this drum ("🦃"), shown instead of the kind's symbol.
+        var icon: String?
 
         var startDate: Date? { startedAt.map(Date.init(timeIntervalSince1970:)) }
         var endDate: Date? { endsAt.map(Date.init(timeIntervalSince1970:)) }
@@ -76,6 +78,7 @@ extension LaundryActivityState {
     func differsVisibly(from old: LaundryActivityState?) -> Bool {
         guard let old, old.drums.map(\.id) == drums.map(\.id) else { return true }
         for (new, previous) in zip(drums, old.drums) {
+            if new.name != previous.name || new.icon != previous.icon { return true }
             if new.phase != previous.phase || new.label != previous.label
                 || new.pausedMinutes != previous.pausedMinutes || new.startsAt != previous.startsAt {
                 return true

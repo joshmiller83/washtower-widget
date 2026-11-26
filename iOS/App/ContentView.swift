@@ -52,12 +52,16 @@ private struct PairingView: View {
 
 private struct StatusList: View {
     let model: AppModel
+    @State private var editing: LaundryActivityState.Drum?
 
     var body: some View {
         List {
             Section {
                 if let drums = model.response?.state?.drums, !drums.isEmpty {
-                    ForEach(drums) { DrumRow(drum: $0).padding(.vertical, 4) }
+                    ForEach(drums) { drum in
+                        Button { editing = drum } label: { DrumRow(drum: drum).padding(.vertical, 4) }
+                            .buttonStyle(.plain)
+                    }
                 } else if model.response != nil {
                     Text("No appliances reported yet.").foregroundStyle(.secondary)
                 } else if model.error == nil {
@@ -70,7 +74,7 @@ private struct StatusList: View {
                 }
             } footer: {
                 if let updated = model.response?.state?.updatedDate {
-                    Text("Updated \(updated, style: .relative) ago")
+                    Text("Updated \(updated, style: .relative) ago. Tap one to rename it.")
                 }
             }
 
@@ -85,6 +89,11 @@ private struct StatusList: View {
             Section("Relay") {
                 LabeledContent("Server", value: model.config?.url.host() ?? "")
                 Button("Unpair", role: .destructive) { model.unpair() }
+            }
+        }
+        .sheet(item: $editing) { drum in
+            LabelEditor(drum: drum) { name, icon in
+                Task { await model.setLabel(for: drum, name: name, icon: icon) }
             }
         }
         .refreshable { await model.refresh() }

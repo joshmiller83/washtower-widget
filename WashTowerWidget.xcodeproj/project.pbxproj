@@ -25,6 +25,7 @@
 		5E4E55B24AED9D7C7C42EC8A /* LiveActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1C969AC3C32FC1D8F78868 /* LiveActivityState.swift */; };
 		60D6604A1EC00BA2C6C7AC84 /* RelayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4071A5E33C6FFF5BD7BE3503 /* RelayClient.swift */; };
 		660EB8C20C9EDAF993030ED6 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 60726F62D5AA5E893FCF589B /* WidgetKit.framework */; };
+		6BC1654F665D40665AFF427F /* LabelEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0DEB6F8AC806C14619FDB0 /* LabelEditor.swift */; };
 		7163D2FF6823D211F66A485E /* SharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07BBAABCB647BBEC0E92D4DE /* SharedStore.swift */; };
 		89F0B2C7A8B8C85A8C88B490 /* DrumStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2668F94B6BABF8FBDA35F9F8 /* DrumStyle.swift */; };
 		8A64501BC3CB3DACDF6A7276 /* WashTowerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72086914638C658EDF313018 /* WashTowerApp.swift */; };
@@ -102,6 +103,7 @@
 		4071A5E33C6FFF5BD7BE3503 /* RelayClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayClient.swift; sourceTree = "<group>"; };
 		4419B98BBDB478E06B509398 /* WashTower.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WashTower.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4A064D5D1ECE8CAF5D73C1BA /* WashTowerWidget.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WashTowerWidget.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C0DEB6F8AC806C14619FDB0 /* LabelEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabelEditor.swift; sourceTree = "<group>"; };
 		60726F62D5AA5E893FCF589B /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		631CF1E7FF21D8DFFC7D0DEC /* WashTowerWidgetApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WashTowerWidgetApp.swift; sourceTree = "<group>"; };
 		72086914638C658EDF313018 /* WashTowerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WashTowerApp.swift; sourceTree = "<group>"; };
@@ -192,6 +194,7 @@
 				A2E88FDCD3E432C5B0D7843E /* Assets.xcassets */,
 				B7A99BD9C1BEB5ECF16F122B /* ContentView.swift */,
 				B81D2F13F0612AA6006F7C42 /* Info.plist */,
+				4C0DEB6F8AC806C14619FDB0 /* LabelEditor.swift */,
 				A2902F028032C4CAC1B9B035 /* LiveActivityManager.swift */,
 				4071A5E33C6FFF5BD7BE3503 /* RelayClient.swift */,
 				B3BCDC25AF8C54520646519A /* WashTower.entitlements */,
@@ -460,6 +463,7 @@
 				257EB735F6EFE9BD2FF5477F /* ContentView.swift in Sources */,
 				C0B0E6CC03DA1EFFE091C8E5 /* DrumStyle.swift in Sources */,
 				2B898FD2492915792922F6AA /* DrumViews.swift in Sources */,
+				6BC1654F665D40665AFF427F /* LabelEditor.swift in Sources */,
 				33FFE0994396234256D4A5FA /* LaundryActivityAttributes.swift in Sources */,
 				CCED2B0680C82E89B8B4C5CA /* LaundryModels.swift in Sources */,
 				D6C671594E30A7B96EC5105B /* LiveActivityManager.swift in Sources */,

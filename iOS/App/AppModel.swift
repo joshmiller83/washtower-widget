@@ -50,6 +50,17 @@ final class AppModel {
         error = nil
     }
 
+    /// Renames a drum on the relay, so the Live Activity and alerts use the name too.
+    func setLabel(for drum: LaundryActivityState.Drum, name: String?, icon: String?) async {
+        guard let config else { return }
+        do {
+            try await RelayClient(config: config).setLabel(drumID: drum.id, name: name, icon: icon)
+        } catch {
+            self.error = "Couldn't rename \(drum.name): \(error.localizedDescription)"
+        }
+        await refresh()
+    }
+
     func startActivity() async {
         guard let state = response?.state else { return }
         do {

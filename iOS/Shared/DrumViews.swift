@@ -82,20 +82,23 @@ struct DrumRow: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: drum.kind.symbol)
+                DrumIcon(drum: drum)
                     .font(.title3)
-                    .foregroundStyle(drum.isActive ? drum.kind.tint : .secondary)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(drum.name).font(.subheadline.weight(.semibold))
+                    Text(drum.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                     DrumCaption(drum: drum)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                DrumCountdown(drum: drum, font: countdownFont)
-                    .frame(maxWidth: 110, alignment: .trailing)
+                if drum.kind == .probe, drum.temperature != nil {
+                    ProbeReadout(drum: drum, font: countdownFont)
+                } else {
+                    DrumCountdown(drum: drum, font: countdownFont)
+                        .frame(maxWidth: 110, alignment: .trailing)
+                }
             }
             if showsProgress, drum.isActive || drum.phase == .finished {
                 DrumProgressBar(drum: drum)
@@ -104,8 +107,22 @@ struct DrumRow: View {
     }
 }
 
-/// A probe's caption: "113° → 154° · done 1:15 PM", "Target 154°", "Reached 154°", "No target".
-/// The reading moves into the countdown's place when there is no finish time to show there.
+/// The drum's icon: the emoji its owner picked, or the symbol for its kind.
+struct DrumIcon: View {
+    let drum: LaundryActivityState.Drum
+
+    var body: some View {
+        if let icon = drum.icon, !icon.isEmpty {
+            Text(icon)
+        } else {
+            Image(systemName: drum.kind.symbol)
+                .foregroundStyle(drum.isActive ? drum.kind.tint : .secondary)
+        }
+    }
+}
+
+/// A probe's caption: "Target 154° · done 1:15 PM", "Target 154°", "Reached 154°", "No target".
+/// The reading itself is in the readout next to it.
 struct ProbeCaption: View {
     let drum: LaundryActivityState.Drum
     let temperature: Int
@@ -114,9 +131,9 @@ struct ProbeCaption: View {
     var body: some View {
         if let target = drum.target {
             if drum.phase == .finished {
-                Text("Reached \(target)° · now \(temperature)°")
-            } else if let end = drum.endDate, end > .now {
-                Text(compact ? "\(temperature)° → \(target)°" : "\(temperature)° → \(target)° · done \(Text(end, style: .time))")
+                Text("Reached \(target)°")
+            } else if let end = drum.endDate, end > .now, !compact {
+                Text("Target \(target)° · done \(Text(end, style: .time))")
             } else {
                 Text("Target \(target)°")
             }
@@ -126,50 +143,78 @@ struct ProbeCaption: View {
     }
 }
 
-/// One probe in a small space, for when several share the Lock Screen: number, reading
-/// and target, and the countdown when there is one. Lays out the same whether there is
-/// one of these in a row or four.
+/// A probe's numbers: always the reading, with the countdown under it once there is one.
+struct ProbeReadout: View {
+    let drum: LaundryActivityState.Drum
+    var font: Font = .title2
+    var alignment: HorizontalAlignment = .trailing
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 0) {
+            HStack(spacing: 4) {
+                if drum.phase == .finished {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.subheadline)
+                }
+                Text(drum.temperature.map { "\($0)°" } ?? "–")
+                    .font(font.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(drum.isActive || drum.phase == .finished ? .primary : .secondary)
+            }
+            if let start = drum.startDate, let end = drum.endDate, end > .now {
+                Text(timerInterval: min(start, end)...end, countsDown: true)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
+                    .frame(maxWidth: 70, alignment: alignment == .leading ? .leading : .trailing)
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+/// One probe in a small space, for when several share the Lock Screen: icon, name,
+/// reading and target, and the countdown when there is one. Lays out the same whether
+/// there is one of these in a row or four.
 struct ProbeCell: View {
     let drum: LaundryActivityState.Drum
-    /// Drops the target and stacks the countdown under the reading: four across.
+    /// Stacks everything in a column: four across.
     var narrow = false
 
-    private var number: String {
-        // "Probe 3" -> "3", "Probe 1 (2)" -> "1 (2)"; anything else as it is.
+    /// "Probe 3" is just "3" where room is short; a name someone chose stays whole.
+    private var shortName: String {
         drum.name.hasPrefix("Probe ") ? String(drum.name.dropFirst("Probe ".count)) : drum.name
     }
 
     var body: some View {
         if narrow {
             VStack(spacing: 1) {
-                badge
+                HStack(spacing: 2) {
+                    DrumIcon(drum: drum).imageScale(.small)
+                    Text(shortName).fontWeight(.bold)
+                }
+                .font(.caption2)
+                .lineLimit(1)
                 reading.font(.callout.monospacedDigit().weight(.semibold))
                 trailing(font: .caption2)
             }
             .frame(maxWidth: .infinity)
         } else {
             HStack(spacing: 6) {
-                badge
+                DrumIcon(drum: drum).font(.body).frame(width: 22)
                 VStack(alignment: .leading, spacing: 0) {
-                    reading.font(.callout.monospacedDigit().weight(.semibold))
-                    if let target = drum.target {
-                        Text("of \(target)°").font(.caption2).foregroundStyle(.secondary)
+                    Text(drum.name).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        reading.font(.callout.monospacedDigit().weight(.semibold))
+                        if let target = drum.target {
+                            Text("/\(target)°").font(.caption2).foregroundStyle(.secondary)
+                        }
                     }
+                    .lineLimit(1)
                 }
                 Spacer(minLength: 2)
-                trailing(font: .callout)
+                trailing(font: .footnote)
             }
             .frame(maxWidth: .infinity)
         }
-    }
-
-    private var badge: some View {
-        HStack(spacing: 1) {
-            Image(systemName: drum.kind.symbol).imageScale(.small)
-            Text(number).font(.caption.weight(.bold))
-        }
-        .foregroundStyle(drum.isActive ? drum.kind.tint : .secondary)
-        .lineLimit(1)
     }
 
     private var reading: some View {
@@ -183,7 +228,7 @@ struct ProbeCell: View {
             Text(timerInterval: min(start, end)...end, countsDown: true)
                 .font(font.monospacedDigit())
                 .multilineTextAlignment(narrow ? .center : .trailing)
-                .frame(maxWidth: narrow ? .infinity : 64)
+                .frame(maxWidth: narrow ? .infinity : 58)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         } else if narrow, let target = drum.target {

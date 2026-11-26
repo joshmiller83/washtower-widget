@@ -272,4 +272,65 @@ private func celsius(_ fahrenheit: Double) -> Int16 { Int16(((fahrenheit - 32) *
         #expect(drums.map(\.temperature) == [113, 120])
         #expect(await relay.state.session.active)
     }
+
+    @Test func labelsRenameADrumUntilItHasBeenGoneAWhile() async throws {
+        let directory = Fixture.temporaryDirectory()
+        let source = FakeLaundrySource()
+        let stateFile = StateFile(url: directory.appending(path: "state.json"))
+        let relay = Relay(state: RelayState(), stateFile: stateFile, source: source, sender: nil, composer: Fixture.composer())
+        let api = RelayAPI(relay: relay, key: "secret")
+        await source.set(LaundrySnapshot(drums: [probe(120)], fetchedAt: t0))
+        await relay.tick(now: t0)
+
+        func put(_ body: String) async -> Int {
+            let head = "PUT /v1/drums/probe:A:1/label HTTP/1.1\r\nAuthorization: Bearer secret\r\nContent-Length: \(body.utf8.count)\r\n\r\n"
+            guard case .complete(let request) = HTTPRequestParser.parse(Data((head + body).utf8)) else { return 0 }
+            return await api.handle(request).status
+        }
+        #expect(await put(#"{"name":" Turkey breast ","icon":"🦃"}"#) == 200)
+        var drum = try #require(await relay.state.lastState?.drums.first)
+        #expect(drum.name == "Turkey breast")
+        #expect(drum.icon == "🦃")
+        // It is saved, and it survives the probe dropping out for a while.
+        #expect(try stateFile.load().labels?["probe:A:1"]?.name == "Turkey breast")
+        await source.set(LaundrySnapshot(drums: [], fetchedAt: t0))
+        await relay.tick(now: t0.addingTimeInterval(3600))
+        await source.set(LaundrySnapshot(drums: [probe(130)], fetchedAt: t0))
+        await relay.tick(now: t0.addingTimeInterval(2 * 3600))
+        #expect(await relay.state.lastState?.drums.first?.name == "Turkey breast")
+
+        // An icon alone keeps the drum's own name; an empty body takes the label off.
+        #expect(await put(#"{"icon":"🥩"}"#) == 200)
+        drum = try #require(await relay.state.lastState?.drums.first)
+        #expect(drum.name == "Probe 1")
+        #expect(drum.icon == "🥩")
+        #expect(await put("{}") == 200)
+        #expect(await relay.state.lastState?.drums.first?.icon == nil)
+        #expect(await put(#"{"name":"\#(String(repeating: "x", count: 41))"}"#) == 400)
+
+        // Gone for longer than a cook: the label goes too.
+        #expect(await put(#"{"name":"Ribs"}"#) == 200)
+        await source.set(LaundrySnapshot(drums: [], fetchedAt: t0))
+        await relay.tick(now: Date().addingTimeInterval(60))
+        await source.set(LaundrySnapshot(drums: [probe(70)], fetchedAt: t0))
+        await relay.tick(now: Date().addingTimeInterval(7 * 3600))
+        #expect(await relay.state.lastState?.drums.first?.name == "Probe 1")
+    }
+
+    @Test func aStateFileFromBeforeLabelsStillLoads() throws {
+        let directory = Fixture.temporaryDirectory()
+        let url = directory.appending(path: "state.json")
+        try Data(#"{"devices":{},"session":{"active":false,"activities":[]}}"#.utf8).write(to: url)
+        #expect(try StateFile(url: url).load().labels == nil)
+    }
+
+    @Test func aNewNameOrIconIsNews() {
+        let base = state(probe(113))
+        var renamed = base
+        renamed.drums[0].name = "Turkey"
+        #expect(renamed.differsVisibly(from: base))
+        var iconed = base
+        iconed.drums[0].icon = "🦃"
+        #expect(iconed.differsVisibly(from: base))
+    }
 }

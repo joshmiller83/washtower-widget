@@ -7,12 +7,18 @@ import Foundation
 ///     PUT    /v1/devices/{deviceId}                       {"name":String,"pushToStartToken":String?}
 ///     PUT    /v1/devices/{deviceId}/activities/{activity} {"pushToken":String}
 ///     DELETE /v1/devices/{deviceId}/activities/{activity}
+///     PUT    /v1/drums/{drumId}/label                     {"name":String?,"icon":String?}  (neither: remove)
 ///     POST   /v1/probes                                   {"advertisements":[{"device":String,"name":String?,"data":hex,"rssi":Int?}]}
 struct RelayAPI: Sendable {
     let relay: Relay
     let key: String
     /// Where the Bluetooth helper's meat-thermometer readings go. Nil in tests that don't need it.
     var probes: ProbeSource?
+
+    struct LabelBody: Decodable {
+        var name: String?
+        var icon: String?
+    }
 
     struct ProbesBody: Decodable {
         var advertisements: [ProbeSource.Advertisement]
@@ -68,6 +74,21 @@ struct RelayAPI: Sendable {
             }
             let understood = await probes.ingest(body.advertisements)
             return .json(["understood": understood])
+
+        case 4 where path[0] == "v1" && path[1] == "drums" && path[3] == "label":
+            guard request.method == "PUT" else { return .error(405, "method not allowed") }
+            guard let drumId = Self.validID(path[2]) else { return .error(400, "bad drum id") }
+            guard let body = try? JSONDecoder().decode(LabelBody.self, from: request.body) else {
+                return .error(400, "expected {\"name\": String?, \"icon\": String?}")
+            }
+            func cleaned(_ value: String?, limit: Int) -> String?? {
+                guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return .some(nil) }
+                return trimmed.count <= limit ? .some(trimmed) : nil
+            }
+            guard let name = cleaned(body.name, limit: 40) else { return .error(400, "name is too long") }
+            guard let icon = cleaned(body.icon, limit: 4) else { return .error(400, "icon is too long") }
+            await relay.setLabel(drumId: drumId, name: name, icon: icon)
+            return .ok
 
         case 3 where path[0] == "v1" && path[1] == "devices":
             guard request.method == "PUT" else { return .error(405, "method not allowed") }

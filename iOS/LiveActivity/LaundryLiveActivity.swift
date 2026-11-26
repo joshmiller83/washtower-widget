@@ -26,8 +26,7 @@ struct LaundryLiveActivity: Widget {
             } compactLeading: {
                 HStack(spacing: 2) {
                     ForEach(drums.prefix(2)) { drum in
-                        Image(systemName: drum.kind.symbol)
-                            .foregroundStyle(drum.isActive ? drum.kind.tint : .secondary)
+                        DrumIcon(drum: drum)
                     }
                 }
             } compactTrailing: {
@@ -36,7 +35,7 @@ struct LaundryLiveActivity: Widget {
                 }
             } minimal: {
                 if let drum = state.primaryDrum {
-                    Image(systemName: drum.kind.symbol).foregroundStyle(drum.kind.tint)
+                    DrumIcon(drum: drum)
                 }
             }
             .keylineTint(state.primaryDrum?.kind.tint)
@@ -68,11 +67,16 @@ struct SmallView: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(state.islandDrums) { drum in
                 HStack(spacing: 6) {
-                    Image(systemName: drum.kind.symbol)
-                        .foregroundStyle(drum.kind.tint)
-                    DrumCountdown(drum: drum, font: .body)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    DrumIcon(drum: drum)
+                    // A probe says its reading first; the countdown follows when there is one.
+                    if drum.kind == .probe, let temperature = drum.temperature {
+                        Text("\(temperature)°").font(.body.monospacedDigit().weight(.semibold))
+                    }
+                    if drum.kind != .probe || drum.endDate != nil || drum.phase == .finished {
+                        DrumCountdown(drum: drum, font: .body)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                 }
             }
         }
@@ -87,7 +91,7 @@ struct ExpandedLeading: View {
         if drums.count >= 2 {
             ExpandedDrum(drum: drums[0], edge: .leading)
         } else if let drum = drums.first {
-            Label(drum.name, systemImage: drum.kind.symbol)
+            Label { Text(drum.name).lineLimit(1) } icon: { DrumIcon(drum: drum) }
                 .font(.headline)
                 .foregroundStyle(drum.kind.tint)
                 .padding(.horizontal, 4)
@@ -102,8 +106,14 @@ struct ExpandedTrailing: View {
         if drums.count >= 2 {
             ExpandedDrum(drum: drums[1], edge: .trailing)
         } else if let drum = drums.first {
-            DrumCountdown(drum: drum, font: .title2)
-                .padding(.horizontal, 4)
+            Group {
+                if drum.kind == .probe, drum.temperature != nil {
+                    ProbeReadout(drum: drum, font: .title2)
+                } else {
+                    DrumCountdown(drum: drum, font: .title2)
+                }
+            }
+            .padding(.horizontal, 4)
         }
     }
 }
@@ -137,12 +147,16 @@ struct ExpandedDrum: View {
     var body: some View {
         let alignment: HorizontalAlignment = edge == .leading ? .leading : .trailing
         VStack(alignment: alignment, spacing: 2) {
-            Label(drum.name, systemImage: drum.kind.symbol)
+            Label { Text(drum.name).lineLimit(1) } icon: { DrumIcon(drum: drum) }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(drum.kind.tint)
-            DrumCountdown(drum: drum, font: .title3, alignment: edge == .leading ? .leading : .trailing)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            if drum.kind == .probe, drum.temperature != nil {
+                ProbeReadout(drum: drum, font: .title3, alignment: alignment)
+            } else {
+                DrumCountdown(drum: drum, font: .title3, alignment: edge == .leading ? .leading : .trailing)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
             DrumCaption(drum: drum, compact: true)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -159,7 +173,11 @@ struct CompactCountdown: View {
     let drum: LaundryActivityState.Drum
 
     var body: some View {
-        if let start = drum.startDate, let end = drum.endDate, end > .now {
+        if drum.kind == .probe, let temperature = drum.temperature, drum.phase != .finished {
+            // No room here for a reading and a timer: the reading wins, and the
+            // countdown is in the expanded island and on the Lock Screen.
+            Text("\(temperature)°").monospacedDigit().foregroundStyle(drum.kind.tint)
+        } else if let start = drum.startDate, let end = drum.endDate, end > .now {
             Text(timerInterval: min(start, end)...end, countsDown: true)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)

@@ -31,6 +31,15 @@ struct RelaySession: Codable, Equatable, Sendable {
     var activities: [ActivityRegistration] = []
 }
 
+/// A name and icon someone gave a drum from the phone: "Turkey breast", "🦃".
+struct DrumLabel: Codable, Equatable, Sendable {
+    var name: String?
+    var icon: String?
+    /// When the drum was last around. A label describes what a probe is stuck in, so
+    /// it is dropped once its drum has been gone for a while.
+    var seenAt: Date
+}
+
 /// Everything the relay remembers across restarts: $WT_DATA_DIR/state.json.
 struct RelayState: Codable, Equatable, Sendable {
     var devices: [String: RelayDevice] = [:]
@@ -39,6 +48,8 @@ struct RelayState: Codable, Equatable, Sendable {
     var lastState: LaundryActivityState?
     var lastError: String?
     var lastPollAt: Date?
+    /// Labels by drum id. Optional so a state file from before labels still loads.
+    var labels: [String: DrumLabel]?
 }
 
 /// Loads and saves the state file. Writes are atomic and mode 600 (it holds push tokens).

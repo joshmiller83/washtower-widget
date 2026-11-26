@@ -81,6 +81,14 @@ struct RelayClient: Sendable {
         _ = try await send("DELETE", "v1/devices/\(deviceID)/activities/\(activityID)")
     }
 
+    /// Names a drum and gives it an icon. Leaving both out takes the label off.
+    func setLabel(drumID: String, name: String?, icon: String?) async throws {
+        var body: [String: String] = [:]
+        if let name { body["name"] = name }
+        if let icon { body["icon"] = icon }
+        _ = try await send("PUT", "v1/drums/\(drumID)/label", body: body)
+    }
+
     private func send(_ method: String, _ path: String, body: [String: String]? = nil) async throws -> Data {
         var request = URLRequest(url: config.url.appending(path: path))
         request.httpMethod = method
