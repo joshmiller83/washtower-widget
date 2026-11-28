@@ -37,6 +37,33 @@ enum SharedStore {
         }
     }
 
+    /// Set when the Mac is paired with a WashTower relay; everything then comes from the
+    /// relay instead of ThinQ. The URL lives in defaults, the key in a 0600 file like the token.
+    static var relay: RelayConfig? {
+        get {
+            guard let string = defaults.string(forKey: "relayURL"), let url = URL(string: string),
+                  let file = file("relay-key"),
+                  let key = try? String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+                  !key.isEmpty else { return nil }
+            return RelayConfig(url: url, key: key)
+        }
+        set {
+            guard let file = file("relay-key") else { return }
+            if let newValue {
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? Data(newValue.key.utf8).write(to: file, options: [.atomic])
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+                defaults.set(newValue.url.absoluteString, forKey: "relayURL")
+            } else {
+                try? FileManager.default.removeItem(at: file)
+                defaults.removeObject(forKey: "relayURL")
+            }
+        }
+    }
+
+    /// Either source is enough to show something.
+    static var isConnected: Bool { relay != nil || token != nil }
+
     static var countryCode: String {
         get { defaults.string(forKey: "countryCode") ?? Locale.current.region?.identifier ?? "US" }
         set { defaults.set(newValue.uppercased(), forKey: "countryCode") }
@@ -93,11 +120,17 @@ enum SharedStore {
     }
 }
 
-/// The one place that talks to ThinQ, used by both the app's poller and the widget.
+/// The one place that fetches state, used by both the app's poller and the widget:
+/// from the relay when the Mac is paired with one, otherwise straight from ThinQ.
 enum LaundryService {
     /// Fetches fresh state and saves it for the other process. Refreshes the device
     /// list every few hours, or right away if a device has disappeared.
     static func refresh() async throws -> LaundrySnapshot {
+        if let relay = SharedStore.relay {
+            let snapshot = try await RelayFeed.snapshot(from: relay)
+            SharedStore.snapshot = snapshot
+            return snapshot
+        }
         guard let token = SharedStore.token else { throw ThinQError.noToken }
         let client = ThinQClient(token: token, countryCode: SharedStore.countryCode, clientID: SharedStore.clientID)
 

@@ -3,7 +3,8 @@ import Observation
 import ServiceManagement
 import WidgetKit
 
-/// Polls ThinQ while the app runs and nudges the widget whenever something visible changes.
+/// Polls ThinQ (or the paired relay) while the app runs and nudges the widget whenever
+/// something visible changes.
 @MainActor @Observable
 final class LaundryModel {
     private(set) var snapshot: LaundrySnapshot? = SharedStore.snapshot
@@ -11,6 +12,8 @@ final class LaundryModel {
     private(set) var lastError: String?
     private(set) var isRefreshing = false
     private(set) var hasToken = SharedStore.token != nil
+    /// The paired relay's host name, or nil when the app talks to ThinQ itself.
+    private(set) var relayHost = SharedStore.relay?.url.host()
     /// Ticks every few seconds so the menu bar countdown moves between polls.
     private(set) var now = Date()
 
@@ -48,9 +51,12 @@ final class LaundryModel {
         }
     }
 
+    var isConnected: Bool { hasToken || relayHost != nil }
+
     func refresh() async {
         hasToken = SharedStore.token != nil
-        guard hasToken, !isRefreshing else { return }
+        relayHost = SharedStore.relay?.url.host()
+        guard isConnected, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         do {
@@ -88,22 +94,60 @@ final class LaundryModel {
         hasToken = false
         lastError = nil
         WidgetCenter.shared.reloadAllTimelines()
+        // A paired relay keeps working without the token.
+        if relayHost != nil { Task { await refresh() } }
     }
 
-    // MARK: Menu bar text
+    // MARK: Relay
 
-    /// e.g. "0:45" for one running drum, "W 0:45  D 1:28" for two.
-    func menuBarText(at now: Date) -> String? {
-        let running = (snapshot?.drums ?? []).compactMap { drum in
-            drum.remainingText(at: now).map { (drum, $0) }
+    /// Pairs with a relay from a `washtower://pair?…` link, then fetches from it right away.
+    @discardableResult
+    func pair(with text: String) async -> Bool {
+        guard let config = RelayConfig(pairingText: text) else {
+            lastError = "That isn't a WashTower pairing link. Run deploy/pair.sh --copy on the relay's Mac first."
+            return false
         }
-        switch running.count {
-        case 0: return nil
-        case 1: return running[0].1
-        default:
-            return running.map { drum, text in "\(drum.kind.defaultName.prefix(1)) \(text)" }
-                .joined(separator: "  ")
+        SharedStore.relay = config
+        SharedStore.clearCaches()
+        snapshot = nil
+        lastError = nil
+        await refresh()
+        WidgetCenter.shared.reloadAllTimelines()
+        startPolling()
+        return true
+    }
+
+    /// Back to reading ThinQ directly, if there's a token.
+    func unpair() {
+        SharedStore.relay = nil
+        SharedStore.clearCaches()
+        snapshot = nil
+        relayHost = nil
+        lastError = nil
+        WidgetCenter.shared.reloadAllTimelines()
+        Task { await refresh() }
+    }
+
+    // MARK: Menu bar
+
+    struct MenuBarItem: Hashable {
+        var symbol: String
+        var text: String
+    }
+
+    /// More than this and the menu bar item crowds out everything else.
+    static let menuBarLimit = 4
+
+    /// A countdown for each running appliance and the reading of each probe that's
+    /// cooking, drawn as icon and text: washer 0:45, dishwasher 1:10, probe 142°.
+    func menuBarItems(at now: Date) -> [MenuBarItem] {
+        let items = (snapshot?.drums ?? []).compactMap { drum -> MenuBarItem? in
+            let text = drum.kind == .probe
+                ? (drum.isActive ? drum.temperature.map { "\(Int($0.rounded()))°" } : nil)
+                : drum.remainingText(at: now)
+            return text.map { MenuBarItem(symbol: drum.kind.symbol, text: $0) }
         }
+        return Array(items.prefix(Self.menuBarLimit))
     }
 
     // MARK: Open at login

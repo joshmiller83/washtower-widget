@@ -17,33 +17,39 @@ struct LaundryWidget: Widget {
             LaundryWidgetView(entry: entry)
         }
         .configurationDisplayName("WashTower")
-        .description("Live washer and dryer countdowns from LG ThinQ.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Live washer and dryer countdowns from LG ThinQ, plus a dishwasher and meat probes from a WashTower relay.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
 // MARK: - Intents
 
+/// `both` predates the dishwasher and probes and now means everything, so widgets set up
+/// before them start showing them; `laundry` is the old washer-and-dryer meaning.
 enum DrumFilter: String, AppEnum {
-    case both, washer, dryer
+    case both, laundry, washer, dryer, dishwasher, probes
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Drums" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Appliances" }
     static var caseDisplayRepresentations: [DrumFilter: DisplayRepresentation] {
-        [.both: "Both", .washer: "Washer only", .dryer: "Dryer only"]
+        [.both: "Everything", .laundry: "Washer and dryer", .washer: "Washer only", .dryer: "Dryer only",
+         .dishwasher: "Dishwasher only", .probes: "Meat probes only"]
     }
 
     func includes(_ kind: DrumKind) -> Bool {
         switch self {
         case .both: true
+        case .laundry: kind == .washer || kind == .dryer || kind == .other
         case .washer: kind == .washer
         case .dryer: kind == .dryer
+        case .dishwasher: kind == .dishwasher
+        case .probes: kind == .probe
         }
     }
 }
 
 struct LaundryConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "WashTower" }
-    static var description: IntentDescription { "Choose which drums the widget shows." }
+    static var description: IntentDescription { "Choose which appliances the widget shows." }
 
     @Parameter(title: "Show", default: .both)
     var show: DrumFilter
@@ -68,7 +74,7 @@ struct LaundryEntry: TimelineEntry {
     var snapshot: LaundrySnapshot?
     var error: String? = nil
     var show: DrumFilter = .both
-    var hasToken = true
+    var isConnected = true
 }
 
 struct LaundryProvider: AppIntentTimelineProvider {
@@ -78,16 +84,16 @@ struct LaundryProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: LaundryConfigurationIntent, in context: Context) async -> LaundryEntry {
         if !context.isPreview, let saved = SharedStore.snapshot {
-            return LaundryEntry(date: .now, snapshot: saved, show: configuration.show, hasToken: SharedStore.token != nil)
+            return LaundryEntry(date: .now, snapshot: saved, show: configuration.show, isConnected: SharedStore.isConnected)
         }
         return LaundryEntry(date: .now, snapshot: .sample, show: configuration.show)
     }
 
     func timeline(for configuration: LaundryConfigurationIntent, in context: Context) async -> Timeline<LaundryEntry> {
         let now = Date()
-        // Nothing to fetch without a token; the app reloads timelines once one is saved.
-        guard SharedStore.token != nil else {
-            let entry = LaundryEntry(date: now, snapshot: nil, show: configuration.show, hasToken: false)
+        // Nothing to fetch without a token or a relay; the app reloads timelines once there is one.
+        guard SharedStore.isConnected else {
+            let entry = LaundryEntry(date: now, snapshot: nil, show: configuration.show, isConnected: false)
             return Timeline(entries: [entry], policy: .after(now + 3600))
         }
 
@@ -134,6 +140,7 @@ fileprivate extension DrumStatus {
 
     /// The smaller line under the main value, if any.
     func caption(at date: Date) -> String? {
+        if kind == .probe { return probeCaption }
         switch phase {
         case .running:
             if isFinishing(at: date) { return "Finishing…" }
@@ -145,7 +152,38 @@ fileprivate extension DrumStatus {
         }
     }
 
+    /// "Target 165°", "Reached 165°", "Cooling · target 165°", "No target".
+    var probeCaption: String {
+        guard let target = targetTemperature.map({ Int($0.rounded()) }) else { return stateLabel }
+        if phase == .finished { return "Reached \(target)°" }
+        return isActive ? "Target \(target)°" : "\(stateLabel) · target \(target)°"
+    }
+
+    /// "Probe 3" is just "3" where room is short; a name someone chose stays whole.
+    var shortName: String { name.hasPrefix("Probe ") ? String(name.dropFirst("Probe ".count)) : name }
+
+    /// A probe's reading, which is its main value: "142°".
+    var temperatureText: String? { temperature.map { "\(Int($0.rounded()))°" } }
+
     var isDimmed: Bool { phase == .off || phase == .idle }
+
+    /// Lower sorts first when there isn't room for every drum: anything going, then
+    /// anything finished, then the rest.
+    var displayRank: Int { isActive ? 0 : phase == .finished ? 1 : 2 }
+}
+
+extension LaundrySnapshot {
+    /// The drums a widget set to `filter` shows, most worth seeing first, keeping
+    /// washer, dryer, dishwasher, probes order within each rank.
+    func drums(for filter: DrumFilter) -> [DrumStatus] {
+        drums.enumerated()
+            .filter { filter.includes($0.element.kind) }
+            .sorted { a, b in
+                (a.element.displayRank, a.element.kind.sortOrder, a.offset)
+                    < (b.element.displayRank, b.element.kind.sortOrder, b.offset)
+            }
+            .map(\.element)
+    }
 }
 
 // MARK: - Views
@@ -162,14 +200,14 @@ struct LaundryWidgetView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !entry.hasToken {
-            MessageView(symbol: "person.crop.circle.badge.plus", text: "Open WashTower Widget to connect your LG account")
+        if !entry.isConnected {
+            MessageView(symbol: "person.crop.circle.badge.plus", text: "Open WashTower Widget to connect your LG account or relay")
         } else if let snapshot = entry.snapshot {
-            let drums = snapshot.drums.filter { entry.show.includes($0.kind) }
+            let drums = snapshot.drums(for: entry.show)
             if drums.isEmpty {
                 MessageView(symbol: "washer", text: emptyText, showsRefresh: true)
             } else {
-                drumsView(Array(drums.prefix(2)), snapshot: snapshot)
+                drumsView(drums, snapshot: snapshot)
                     .invalidatableContent()
             }
         } else {
@@ -179,14 +217,25 @@ struct LaundryWidgetView: View {
 
     private var emptyText: String {
         switch entry.show {
-        case .both: "No LG washer or dryer found"
+        case .both: "No appliances found"
+        case .laundry: "No LG washer or dryer found"
         case .washer: "No LG washer found"
         case .dryer: "No LG dryer found"
+        case .dishwasher: "No dishwasher found. It comes from a WashTower relay."
+        case .probes: "No meat probes found. They come from a WashTower relay."
         }
     }
 
-    @ViewBuilder private func drumsView(_ drums: [DrumStatus], snapshot: LaundrySnapshot) -> some View {
-        if family == .systemSmall {
+    /// Medium widgets get a third column when three or more drums are worth watching.
+    private func mediumColumns(_ drums: [DrumStatus]) -> Int {
+        drums.filter { $0.displayRank < 2 }.count >= 3 ? 3 : 2
+    }
+
+    @ViewBuilder private func drumsView(_ all: [DrumStatus], snapshot: LaundrySnapshot) -> some View {
+        let drums = Array(all.prefix(family == .systemSmall ? 2 : family == .systemMedium ? mediumColumns(all) : LargeList.rows))
+        if family == .systemLarge {
+            LargeList(drums: drums, hidden: all.count - drums.count, date: entry.date, snapshot: snapshot)
+        } else if family == .systemSmall {
             if drums.count == 1 {
                 DrumDetail(drum: drums[0], date: entry.date, valueSize: 34, showsRefresh: true)
             } else {
@@ -199,9 +248,10 @@ struct LaundryWidgetView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 16) {
+                HStack(spacing: drums.count > 2 ? 10 : 16) {
                     ForEach(drums) { drum in
-                        DrumDetail(drum: drum, date: entry.date, valueSize: 30, showsRefresh: drum.id == drums.last?.id)
+                        DrumDetail(drum: drum, date: entry.date, valueSize: drums.count > 2 ? 24 : 30,
+                                   showsRefresh: drum.id == drums.last?.id)
                     }
                 }
                 if entry.date.timeIntervalSince(snapshot.fetchedAt) > 20 * 60 {
@@ -273,8 +323,9 @@ struct DrumRow: View {
                     .frame(width: 22, height: 26)
                 VStack(alignment: .leading, spacing: 0) {
                     DrumValue(drum: drum, date: date, size: 22)
-                    // There's no room for a header here, so drums without a caption show their name.
-                    Text(drum.caption(at: date) ?? drum.name)
+                    // There's no room for a header here, so drums without a caption show their
+                    // name, and probes (which look alike) always do.
+                    Text(drum.kind == .probe ? "\(drum.shortName) · \(drum.probeCaption)" : drum.caption(at: date) ?? drum.name)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -291,22 +342,35 @@ struct DrumValue: View {
     let drum: DrumStatus
     let date: Date
     let size: CGFloat
+    var alignment: HorizontalAlignment = .leading
 
     var body: some View {
         value
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            .multilineTextAlignment(.leading)
-            // Timer text reserves room for its widest value, so pin it to the leading edge
+            .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
+            // Timer text reserves room for its widest value, so pin it to one edge
             // and give every state the same height.
-            .frame(maxWidth: .infinity, minHeight: size * 1.2, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: size * 1.2, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
 
     private var bigFont: Font { .system(size: size, weight: .semibold, design: .rounded).monospacedDigit() }
     private var statusFont: Font { .system(size: (size * 0.62).rounded(), weight: .semibold, design: .rounded) }
 
     @ViewBuilder private var value: some View {
-        if let range = drum.timerRange(at: date) {
+        if drum.kind == .probe, let reading = drum.temperatureText {
+            // A probe's reading is the headline; its estimated finish goes underneath.
+            HStack(spacing: 4) {
+                if drum.phase == .finished {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .widgetAccentable()
+                }
+                Text(reading)
+            }
+            .font(bigFont)
+            .foregroundStyle(drum.isActive || drum.phase == .finished ? .primary : .secondary)
+        } else if let range = drum.timerRange(at: date) {
             Text(timerInterval: range, countsDown: true)
                 .font(bigFont)
                 .widgetAccentable()
@@ -383,10 +447,80 @@ struct DrumIcon: View {
     let drum: DrumStatus
 
     var body: some View {
-        Image(systemName: drum.kind.symbol)
-            .foregroundStyle(drum.kind.tint)
-            .widgetAccentable()
-            .opacity(drum.isDimmed ? 0.45 : 1)
+        Group {
+            if let icon = drum.icon, !icon.isEmpty {
+                Text(icon)
+            } else {
+                Image(systemName: drum.kind.symbol)
+                    .foregroundStyle(drum.kind.tint)
+                    .widgetAccentable()
+            }
+        }
+        .opacity(drum.isDimmed ? 0.45 : 1)
+    }
+}
+
+/// The large widget: a row per drum, enough for laundry, a dishwasher and a few probes.
+struct LargeList: View {
+    static let rows = 6
+    let drums: [DrumStatus]
+    /// Drums that didn't fit.
+    let hidden: Int
+    let date: Date
+    let snapshot: LaundrySnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text("WashTower").font(.headline)
+                Spacer()
+                RefreshButton()
+            }
+            ForEach(drums) { DrumListRow(drum: $0, date: date) }
+            Spacer(minLength: 0)
+            HStack {
+                if hidden > 0 { Text("\(hidden) more not shown") }
+                Spacer()
+                if date.timeIntervalSince(snapshot.fetchedAt) > 20 * 60 {
+                    Text("Updated \(Text(snapshot.fetchedAt, style: .time))")
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
+        }
+    }
+}
+
+/// Icon, name and caption on the left, the value on the right, progress underneath.
+struct DrumListRow: View {
+    let drum: DrumStatus
+    let date: Date
+
+    private var caption: String {
+        if drum.kind == .probe { return drum.probeCaption }
+        if let end = drum.timerRange(at: date)?.upperBound {
+            return "\(drum.stateLabel) · done \(end.formatted(date: .omitted, time: .shortened))"
+        }
+        return drum.caption(at: date) ?? drum.stateLabel
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                DrumIcon(drum: drum)
+                    .font(.system(size: 18))
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(drum.name).font(.subheadline.weight(.semibold))
+                    Text(caption).font(.caption).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 6)
+                DrumValue(drum: drum, date: date, size: 22, alignment: .trailing)
+                    .frame(width: 100)
+            }
+            DrumProgress(drum: drum, date: date)
+        }
     }
 }
 
@@ -431,6 +565,21 @@ struct MessageView: View {
 // MARK: - Previews
 
 private extension LaundrySnapshot {
+    /// Laundry, a dishwasher and two probes running at once, as a relay reports them.
+    static var previewEverything: LaundrySnapshot {
+        let now = Date()
+        return LaundrySnapshot(drums: LaundrySnapshot.sample.drums + [
+            DrumStatus(id: "preview-dish", kind: .dishwasher, name: "Dishwasher", state: "RUNNING",
+                       remainingMinutes: 84, totalMinutes: 120, startsInMinutes: nil, fetchedAt: now, label: "Washing"),
+            DrumStatus(id: "preview-probe-1", kind: .probe, name: "Turkey", state: "RUNNING",
+                       remainingMinutes: 95, totalMinutes: 240, startsInMinutes: nil, fetchedAt: now,
+                       temperature: 128, targetTemperature: 165, label: "Cooking", icon: "🦃"),
+            DrumStatus(id: "preview-probe-2", kind: .probe, name: "Probe 2", state: "STANDBY",
+                       remainingMinutes: nil, totalMinutes: nil, startsInMinutes: nil, fetchedAt: now,
+                       temperature: 74, label: "No target"),
+        ], fetchedAt: now)
+    }
+
     /// A finished washer and a paused dryer, old enough to show the "Updated" footer.
     static var previewMixed: LaundrySnapshot {
         let fetched = Date().addingTimeInterval(-25 * 60)
@@ -449,7 +598,7 @@ private extension LaundrySnapshot {
     LaundryEntry(date: .now, snapshot: .sample)
     LaundryEntry(date: .now, snapshot: .sample, show: .dryer)
     LaundryEntry(date: .now, snapshot: .previewMixed)
-    LaundryEntry(date: .now, snapshot: nil, hasToken: false)
+    LaundryEntry(date: .now, snapshot: nil, isConnected: false)
 }
 
 #Preview("Medium", as: .systemMedium) {
@@ -457,5 +606,13 @@ private extension LaundrySnapshot {
 } timeline: {
     LaundryEntry(date: .now, snapshot: .sample)
     LaundryEntry(date: .now, snapshot: .previewMixed)
+    LaundryEntry(date: .now, snapshot: .previewEverything)
     LaundryEntry(date: .now, snapshot: LaundrySnapshot(drums: [], fetchedAt: .now))
+}
+
+#Preview("Large", as: .systemLarge) {
+    LaundryWidget()
+} timeline: {
+    LaundryEntry(date: .now, snapshot: .previewEverything)
+    LaundryEntry(date: .now, snapshot: .sample)
 }

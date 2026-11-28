@@ -1,29 +1,9 @@
 import Foundation
 import Security
 
-/// Where the relay is and the key it gave this phone. The key lives in the keychain,
-/// readable after first unlock so a background wake from a push can still use it.
-struct RelayConfig: Equatable, Sendable {
-    var url: URL
-    var key: String
-
-    /// Parses `washtower://pair?url=https://…&key=…` from the relay's QR code.
-    init?(pairingLink: URL) {
-        guard pairingLink.scheme == "washtower", pairingLink.host() == "pair",
-              let items = URLComponents(url: pairingLink, resolvingAgainstBaseURL: false)?.queryItems,
-              let urlString = items.first(where: { $0.name == "url" })?.value,
-              let url = URL(string: urlString), url.scheme == "https" || url.host() == "127.0.0.1",
-              let key = items.first(where: { $0.name == "key" })?.value, key.count >= 32
-        else { return nil }
-        self.url = url
-        self.key = key
-    }
-
-    init(url: URL, key: String) {
-        self.url = url
-        self.key = key
-    }
-
+/// The phone keeps the relay's URL in defaults and its key in the keychain, readable
+/// after first unlock so a background wake from a push can still use it.
+extension RelayConfig {
     static func load() -> RelayConfig? {
         guard let string = UserDefaults.standard.string(forKey: "relayURL"), let url = URL(string: string),
               let key = Keychain.read(account: "relay-key") else { return nil }
@@ -38,24 +18,6 @@ struct RelayConfig: Equatable, Sendable {
     static func clear() {
         UserDefaults.standard.removeObject(forKey: "relayURL")
         Keychain.write(nil, account: "relay-key")
-    }
-}
-
-struct RelayStateResponse: Decodable, Sendable {
-    var state: LaundryActivityState?
-    var error: String?
-    var sessionActive: Bool
-}
-
-enum RelayError: LocalizedError {
-    case unauthorized
-    case http(Int)
-
-    var errorDescription: String? {
-        switch self {
-        case .unauthorized: "The relay didn't accept this phone's key. Pair again."
-        case .http(let status): "The relay answered with HTTP \(status)."
-        }
     }
 }
 

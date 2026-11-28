@@ -62,6 +62,10 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
     /// A meat probe's reading and the temperature it is heading for, in °F. Nil for appliances.
     var temperature: Double? = nil
     var targetTemperature: Double? = nil
+    /// Set when the drum came from a relay, which already worded its state ("Rinsing").
+    var label: String? = nil
+    /// An emoji the owner picked on the phone ("🦃"), shown instead of the kind's symbol.
+    var icon: String? = nil
 
     var phase: DrumPhase {
         switch state {
@@ -96,6 +100,7 @@ struct DrumStatus: Codable, Hashable, Sendable, Identifiable {
     var isActive: Bool { [.running, .paused, .scheduled].contains(phase) }
 
     var stateLabel: String {
+        if let label, !label.isEmpty { return label }
         if kind == .probe {
             switch phase {
             case .running: return "Cooking"
@@ -135,12 +140,25 @@ struct LaundrySnapshot: Codable, Sendable, Equatable {
     var nextEndDate: Date? { drums.compactMap(\.endDate).min() }
     var hasActiveDrum: Bool { drums.contains(where: \.isActive) }
 
+    /// How far a probe's reading moves before the widget is reloaded. A cook can climb
+    /// a hundred degrees, and every reload spends WidgetKit's daily budget.
+    static let widgetTemperatureStep = 5.0
+
     /// True when something a viewer would notice changed, so the app only asks
     /// WidgetKit to reload (which has a daily budget) when it matters.
     func needsWidgetReload(comparedTo old: LaundrySnapshot?) -> Bool {
         guard let old, old.drums.map(\.id) == drums.map(\.id) else { return true }
         for (new, previous) in zip(drums, old.drums) {
             if new.state != previous.state || new.startsInMinutes != previous.startsInMinutes { return true }
+            if new.label != previous.label || new.name != previous.name || new.icon != previous.icon
+                || new.targetTemperature != previous.targetTemperature {
+                return true
+            }
+            switch (new.temperature, previous.temperature) {
+            case let (a?, b?) where abs(a - b) >= Self.widgetTemperatureStep: return true
+            case (nil, .some), (.some, nil): return true
+            default: break
+            }
             switch (new.endDate, previous.endDate) {
             case let (a?, b?) where abs(a.timeIntervalSince(b)) > 120: return true
             case (nil, .some), (.some, nil): return true

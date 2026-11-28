@@ -16,6 +16,7 @@
 		257EB735F6EFE9BD2FF5477F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A99BD9C1BEB5ECF16F122B /* ContentView.swift */; };
 		2B898FD2492915792922F6AA /* DrumViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B57891FD44BCAF24EE34F7A9 /* DrumViews.swift */; };
 		33FFE0994396234256D4A5FA /* LaundryActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCA47F0606C546B41E5A1CBB /* LaundryActivityAttributes.swift */; };
+		3830D8CBE1247C20158072C0 /* RelayFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DF46BD728F0D91CB33C033 /* RelayFeed.swift */; };
 		43CC26C00504F220F270883C /* LiveActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1C969AC3C32FC1D8F78868 /* LiveActivityState.swift */; };
 		4B1DAB20DB6AED41E4270112 /* DrumStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2668F94B6BABF8FBDA35F9F8 /* DrumStyle.swift */; };
 		4D1D8A44B0E595503818A255 /* LiveActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1C969AC3C32FC1D8F78868 /* LiveActivityState.swift */; };
@@ -24,6 +25,7 @@
 		5AA8789BCBFC24ED9B7996D2 /* LaundryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A79635B82A5F6CE9C7CBE26 /* LaundryModels.swift */; };
 		5E4E55B24AED9D7C7C42EC8A /* LiveActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1C969AC3C32FC1D8F78868 /* LiveActivityState.swift */; };
 		60D6604A1EC00BA2C6C7AC84 /* RelayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4071A5E33C6FFF5BD7BE3503 /* RelayClient.swift */; };
+		614C87133AC83A609C4263F7 /* RelayConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F81E10ABD2CA857A0755CFD /* RelayConfig.swift */; };
 		660EB8C20C9EDAF993030ED6 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 60726F62D5AA5E893FCF589B /* WidgetKit.framework */; };
 		6BC1654F665D40665AFF427F /* LabelEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0DEB6F8AC806C14619FDB0 /* LabelEditor.swift */; };
 		7163D2FF6823D211F66A485E /* SharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07BBAABCB647BBEC0E92D4DE /* SharedStore.swift */; };
@@ -36,8 +38,11 @@
 		A428DDD1758A8E63EBBD77AD /* DrumStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2668F94B6BABF8FBDA35F9F8 /* DrumStyle.swift */; };
 		A4B5F92B38F1F694FA42C9F7 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C23BFC640FFCEB0C8D717656 /* ActivityKit.framework */; };
 		AB40E9837D0225461BD99FD3 /* WashTowerLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E918F618F180A7FE12AA416F /* WashTowerLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AB4B108B01A2060BE2F0EC48 /* RelayFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DF46BD728F0D91CB33C033 /* RelayFeed.swift */; };
 		AC6E779F21B3EB56087100D6 /* LaundryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1F665E95B3D879E7D752A5 /* LaundryWidget.swift */; };
 		AF6DF0447F4A86E5D99A42FD /* WashTowerWidgetApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631CF1E7FF21D8DFFC7D0DEC /* WashTowerWidgetApp.swift */; };
+		BCC043515FBBBD4CF710FECA /* RelayConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F81E10ABD2CA857A0755CFD /* RelayConfig.swift */; };
+		BE0F85456D72DFA4AF2908E9 /* RelayConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F81E10ABD2CA857A0755CFD /* RelayConfig.swift */; };
 		C0B0E6CC03DA1EFFE091C8E5 /* DrumStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2668F94B6BABF8FBDA35F9F8 /* DrumStyle.swift */; };
 		C1A28DE1CA399B256766686D /* ThinQRegion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A3EB895B3EF32088DF8977 /* ThinQRegion.swift */; };
 		C2D0FE24DCE7AABD460AA478 /* MenuContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6136F5D9F21187C2CCBA398 /* MenuContentView.swift */; };
@@ -98,6 +103,7 @@
 		07BBAABCB647BBEC0E92D4DE /* SharedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedStore.swift; sourceTree = "<group>"; };
 		0C1C969AC3C32FC1D8F78868 /* LiveActivityState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityState.swift; sourceTree = "<group>"; };
 		0E8DDC2DB24DD14E53B1CA30 /* WashTowerWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WashTowerWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0F81E10ABD2CA857A0755CFD /* RelayConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayConfig.swift; sourceTree = "<group>"; };
 		2668F94B6BABF8FBDA35F9F8 /* DrumStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrumStyle.swift; sourceTree = "<group>"; };
 		3A79635B82A5F6CE9C7CBE26 /* LaundryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaundryModels.swift; sourceTree = "<group>"; };
 		4071A5E33C6FFF5BD7BE3503 /* RelayClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayClient.swift; sourceTree = "<group>"; };
@@ -121,6 +127,7 @@
 		B3BCDC25AF8C54520646519A /* WashTower.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WashTower.entitlements; sourceTree = "<group>"; };
 		B57891FD44BCAF24EE34F7A9 /* DrumViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrumViews.swift; sourceTree = "<group>"; };
 		B7A99BD9C1BEB5ECF16F122B /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B7DF46BD728F0D91CB33C033 /* RelayFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayFeed.swift; sourceTree = "<group>"; };
 		B81D2F13F0612AA6006F7C42 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BF3317850E13D0BD213F433B /* LaundryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaundryModel.swift; sourceTree = "<group>"; };
 		C23BFC640FFCEB0C8D717656 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
@@ -273,6 +280,8 @@
 				2668F94B6BABF8FBDA35F9F8 /* DrumStyle.swift */,
 				3A79635B82A5F6CE9C7CBE26 /* LaundryModels.swift */,
 				0C1C969AC3C32FC1D8F78868 /* LiveActivityState.swift */,
+				0F81E10ABD2CA857A0755CFD /* RelayConfig.swift */,
+				B7DF46BD728F0D91CB33C033 /* RelayFeed.swift */,
 				07BBAABCB647BBEC0E92D4DE /* SharedStore.swift */,
 				D5587A9E8051ED3622EAC8A0 /* ThinQClient.swift */,
 				99A3EB895B3EF32088DF8977 /* ThinQRegion.swift */,
@@ -436,6 +445,8 @@
 				22AE5D09D1892C5DDD9912BB /* LaundryModels.swift in Sources */,
 				AC6E779F21B3EB56087100D6 /* LaundryWidget.swift in Sources */,
 				5E4E55B24AED9D7C7C42EC8A /* LiveActivityState.swift in Sources */,
+				614C87133AC83A609C4263F7 /* RelayConfig.swift in Sources */,
+				3830D8CBE1247C20158072C0 /* RelayFeed.swift in Sources */,
 				53211826F6B301F617F8A23F /* SharedStore.swift in Sources */,
 				CAE9EEDEE5E5A8955C8C5637 /* ThinQClient.swift in Sources */,
 				8F778D42CFDB98F72C8DAD44 /* ThinQRegion.swift in Sources */,
@@ -469,6 +480,7 @@
 				D6C671594E30A7B96EC5105B /* LiveActivityManager.swift in Sources */,
 				09170E447DA0785328A48277 /* LiveActivityState.swift in Sources */,
 				60D6604A1EC00BA2C6C7AC84 /* RelayClient.swift in Sources */,
+				BE0F85456D72DFA4AF2908E9 /* RelayConfig.swift in Sources */,
 				8A64501BC3CB3DACDF6A7276 /* WashTowerApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -482,6 +494,8 @@
 				5AA8789BCBFC24ED9B7996D2 /* LaundryModels.swift in Sources */,
 				43CC26C00504F220F270883C /* LiveActivityState.swift in Sources */,
 				C2D0FE24DCE7AABD460AA478 /* MenuContentView.swift in Sources */,
+				BCC043515FBBBD4CF710FECA /* RelayConfig.swift in Sources */,
+				AB4B108B01A2060BE2F0EC48 /* RelayFeed.swift in Sources */,
 				C682B15BEE776754DA3F3175 /* SettingsView.swift in Sources */,
 				7163D2FF6823D211F66A485E /* SharedStore.swift in Sources */,
 				A3786B68C8405C27E1FEED7F /* ThinQClient.swift in Sources */,
@@ -542,7 +556,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -558,7 +572,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -712,7 +726,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -734,7 +748,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

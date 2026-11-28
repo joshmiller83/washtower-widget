@@ -3,8 +3,9 @@
 A macOS desktop widget (and menu bar countdown) for LG ThinQ washers and dryers. It was built for an LG WashTower but works with any washer or dryer on your ThinQ account.
 
 - Live countdowns that tick every second, plus a progress bar and the expected finish time for each drum
-- Small and medium desktop widgets; choose to show both drums, only the washer, or only the dryer
-- Optional menu bar countdown (`W 0:45  D 1:28`) with a dropdown for details
+- Small, medium and large desktop widgets; show everything, the washer and dryer, or one appliance
+- Optional menu bar countdown (an icon and time for each running appliance) with a dropdown for details
+- Paired with a [WashTower relay](#iphone-live-activity), also shows a dishwasher and meat-thermometer probes
 - Works anywhere your Mac has internet, at home or not
 - Universal app for Apple silicon and Intel Macs on macOS 14 Sonoma or later
 - Optional [iPhone app](#iphone-live-activity) with a Live Activity on the Lock Screen, Dynamic Island and Apple Watch, started automatically when a cycle begins
@@ -70,7 +71,11 @@ Copy `dist/WashTower-Widget.zip` to the other Mac (AirDrop works), unzip it, and
 xattr -dr com.apple.quarantine "/Applications/WashTower Widget.app"
 ```
 
-Then paste the same token into Settings on that Mac. Each Mac talks to LG on its own.
+Then paste the same token into Settings on that Mac (or pair it with your relay, below). Each Mac talks to LG on its own.
+
+### Updating
+
+Quit the app from its menu bar dropdown, replace **WashTower Widget.app** in `/Applications` with the new one, clear the quarantine flag as above, and open it. Your token, relay pairing and widgets carry over; if a widget still looks old, remove it and add it again.
 
 ## iPhone Live Activity
 
@@ -95,6 +100,10 @@ deploy/status.sh                                 # daemon, health, APNs, paired 
 ```
 
 The relay listens only on `127.0.0.1`. Every API call needs the relay key, which is created on first run and handed to the phone when you pair. For builds you install from Xcode, `APNS_ENV=development` is correct.
+
+### Mac
+
+A Mac can read the relay too, which adds whatever the relay watches beyond LG (a dishwasher, meat probes) to the menu bar and widget. On the relay's Mac run `deploy/pair.sh --copy`, then on each Mac open WashTower Widget's **Settings** and choose **Paste Pairing Link** within a couple of minutes (Universal Clipboard carries it across). While paired, everything comes from the relay and the LG token isn't used; **Unpair** goes back to reading LG directly.
 
 ### Phone
 
